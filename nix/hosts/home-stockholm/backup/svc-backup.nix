@@ -66,7 +66,7 @@ in {
     backup-remote = {
       description = "Restic backup (remote)";
       restartIfChanged = false;
-      after = ["network-online.target" "vault-agent.service"];
+      after = ["network-online.target" "vault-agent.service" "backup.service"];
       wants = ["network-online.target" "vault-agent.service"];
       requires = ["vault-agent.service"];
       serviceConfig = {
@@ -93,7 +93,7 @@ in {
       wantedBy = ["timers.target"];
       unitConfig.X-OnlyManualStart = true;
       timerConfig = {
-        OnCalendar = "Mon 05:00";
+        OnCalendar = "Mon 05:05";
         Persistent = false;
       };
     };
