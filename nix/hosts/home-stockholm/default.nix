@@ -8,7 +8,6 @@
     ./storage.nix
     ./networking.nix
     ./docker
-    ./frp.nix
     ./vault-agent.nix
     ./vault-unseal.nix
     ./backup
