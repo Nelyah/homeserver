@@ -7,6 +7,7 @@
   # Shared NixOS server config (boot, users, locale, security, auto-updates)
 
   boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.configurationLimit = 5;
   boot.loader.efi.canTouchEfiVariables = true;
 
   i18n = {
