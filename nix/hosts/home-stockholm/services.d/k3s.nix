@@ -16,6 +16,7 @@
     paths = [
       "/var/lib/rancher/k3s/server/db/snapshots"
       "/var/lib/rancher/k3s/server/token"
+      "/var/lib/rancher/k3s/server/cred/encryption-config.json"
     ];
     tags = ["k3s" "cluster-state"];
     restore = {

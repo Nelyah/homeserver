@@ -3,6 +3,10 @@
   config,
   ...
 }: {
+  # This kubeconfig grants unrestricted cluster administration.
+  users.groups.k3s-admin = {};
+  users.users.chloe.extraGroups = ["k3s-admin"];
+
   services.k3s = {
     enable = true;
     role = "server";
@@ -10,7 +14,10 @@
     extraFlags = [
       "--disable=traefik"
       "--disable=servicelb"
-      "--write-kubeconfig-mode=0644"
+      "--write-kubeconfig-mode=0640"
+      "--write-kubeconfig-group=k3s-admin"
+      "--kubelet-arg=seccomp-default=true"
+      "--secrets-encryption"
       "--cluster-domain=k8s.nelyah.eu"
       "--default-local-storage-path=${config.homeserver.mainDrive}/k3s/storage"
     ];
