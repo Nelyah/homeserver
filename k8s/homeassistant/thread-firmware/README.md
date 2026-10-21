@@ -1,33 +1,68 @@
 # Thread RCP firmware (Sonoff ZBDongle-P 309eb9d5)
 
-Koenkk OpenThread TI RCP 2025.3.1 (launchpad variant) with the fixes needed
-for the RCP not to hang when otbr removes a sleepy child from the
-source-match table (`PROP_VALUE_REMOVE MAC_SRC_MATCH_EXTENDED_ADDRESSES`
-never answered, otbr exits with `RadioSpinelNoResponse`, the chip stays dead
-until an RTS reset or replug):
+Koenkk OpenThread TI RCP 2025.3.1 (launchpad variant) with fixes for RCP
+hangs. The source lives in private forks on Forgejo, `rcp-fixes` branch:
 
-- `openthread-11257.patch` (apply in `ot-ti/openthread`): upstream
-  openthread/openthread#11257. The bundled OpenThread (Jan 2025) passed the
-  raw, possibly unaligned Spinel buffer pointer to
-  `otPlatRadioClearSrcMatchExtEntry` without the byte-order reversal that
-  the add path does. The TI driver loads it with `ldrd`, which faults on an
-  unaligned address.
-- `ot-ti-radio.patch` (apply in `ot-ti`): fixes the `idx =` precedence bug
-  from Koenkk/OpenThread-TexasInstruments-firmware#7, and loads the
-  extended address with `memcpy` instead of a `uint64_t *` cast.
+- [Nelyah/OpenThread-TexasInstruments-firmware](https://git.nelyah.eu/Nelyah/OpenThread-TexasInstruments-firmware/src/branch/rcp-fixes)
+  (top level, submodules point at the two forks below)
+- [Nelyah/ot-ti](https://git.nelyah.eu/Nelyah/ot-ti/src/branch/rcp-fixes)
+- [Nelyah/openthread](https://git.nelyah.eu/Nelyah/openthread/src/branch/rcp-fixes)
 
-The `#7` fix alone still hangs (verified with `srcmatch_test.py`).
+Build:
 
-Build: clone Koenkk/OpenThread-TexasInstruments-firmware at tag 2025.3.1,
-`git submodule update --init --recursive`, apply both patches, copy
-`build.sh` to the repo root and run
-`docker run --rm -e HOST_UID=$(id -u) -v $(pwd):/data -w /data ubuntu:24.04 bash /data/build.sh`.
+```sh
+git clone -b rcp-fixes --recurse-submodules git@forgejo-ssh.forgejo.svc.k8s.nelyah.eu:Nelyah/OpenThread-TexasInstruments-firmware.git
+cd OpenThread-TexasInstruments-firmware
+scripts/build-sonoff-p.sh 2025.3.1-crashreport   # dist/*.hex and dist/*.out (ELF)
+```
 
-`srcmatch_test.py` talks Spinel directly to the radio (otbr stopped,
-pyserial, `/dev/thread`): it turns on receive, inserts and removes extended
-addresses 75 times and fails if any REMOVE goes unanswered. It RTS-resets
-the radio before and after. Channel and PAN ID at the top must match the
-network.
+Flash with `../flash-thread-radio.sh [hex]`. After flashing with cc2538-bsl
+the chip stays in the bootloader until an RTS reset or replug.
 
-The unpatched 2025.3.1 hex is kept for rollback. After flashing with
-cc2538-bsl the chip stays in the bootloader until an RTS reset or replug.
+## Images
+
+| Hex | Source | Status |
+| --- | --- | --- |
+| `..._crashreport.hex` | firmware `875c094` (ot-ti `158aa53`, openthread `49b6e62`) | flashed 2026-10-21 |
+| `..._srcmatchfix2.hex` | ot-ti `fa3dd12` + openthread `49b6e62` (built from patches before the forks existed) | hung 2026-10-21 |
+| `..._2025_3_1.hex` | upstream 2025.3.1 release | rollback |
+
+## Source-match hang (fixed, 2026-10-08)
+
+The RCP hung when otbr removed a sleepy child from the source-match table
+(`PROP_VALUE_REMOVE MAC_SRC_MATCH_EXTENDED_ADDRESSES` never answered):
+OpenThread passed an unaligned, unreversed Spinel buffer pointer to the TI
+driver, which loads it with `ldrd` (openthread#11257, backported in the
+openthread fork), and `radio.c` had the `idx =` precedence bug from
+Koenkk/OpenThread-TexasInstruments-firmware#7 (fixed in the ot-ti fork).
+`srcmatch_test.py` reproduces it: it inserts and removes extended addresses
+75 times and fails if a REMOVE goes unanswered.
+
+## Event queue overflow (open, 2026-10-21)
+
+The srcmatchfix2 image hung again (`radio tx timeout`, then `Init()
+Failure` until an RTS reset). Every fatal path in the stock firmware is a
+silent infinite loop and the chip clears RAM on reset, so the ot-ti fork adds
+`src/crash_report.c`: faults, asserts, stack overflow and RF driver errors
+send a Spinel `STREAM_LOG` frame that otbr logs as `[C] ... RCP => CRASH ...`
+(PC/LR/fault registers or assert file:line, plus 64 stack words), then the
+chip resets. A 3 s hardware watchdog (NMI) catches freezes that aren't
+faults. Setting PAN ID 0xDEA1..0xDEA6 triggers each path on purpose.
+
+Root cause, reproduced with `crash_test.py flood`: `ot-ti/src/system.c` posts
+every UART/radio/alarm/tasklet event from interrupt context into a 16-entry
+non-blocking queue and `assert(0 == ret)`s the result. `otPlatUartSend` is a
+blocking write, so while the processing task sends a response, events pile
+up; once 16 are queued the next `mq_send` fails and the assert spins in the
+interrupt forever. The stock image hangs silently under the flood; the
+crashreport image reports
+`CRASH assert .../system.c:183 platformUartSignal (0 == ret) ipsr=00000015`
+(UART0 IRQ) or `system.c:215 platformRadioSignal` and reboots. Not fixed yet.
+
+`crash_test.py` (otbr stopped, pyserial, `/dev/thread`):
+`selftest` triggers each crash path and checks for the report and reboot;
+`flood <seconds>` sends Spinel requests faster than the RCP answers them.
+The overflow is a race: the flood usually triggers it within 20 s, not always.
+
+To decode addresses in a report: `arm-none-eabi-addr2line -f -e dist/<image>.out <pc>`
+(builds are reproducible apart from the embedded build date).
