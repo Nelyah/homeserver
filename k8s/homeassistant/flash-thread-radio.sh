@@ -7,7 +7,7 @@ zigbee_path="/dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_7cfb1
 firmware_dir="$(dirname "$(readlink -f "$0")")/thread-firmware"
 # Patched build, see thread-firmware/README.md. Pass the unpatched
 # CC1352P2_CC2652P_launchpad_ot_rcp_2025_3_1.hex to roll back.
-firmware_name="${1:-CC1352P2_CC2652P_launchpad_ot_rcp_2025_3_1_srcmatchfix2.hex}"
+firmware_name="${1:-CC1352P2_CC2652P_launchpad_ot_rcp_2025_3_1_crashreport.hex}"
 
 if [[ ! -c "$radio_path" ]]; then
   echo "The spare Thread radio is not available at $radio_path" >&2

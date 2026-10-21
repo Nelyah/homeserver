@@ -1,0 +1,314 @@
+"""Check the crash-report firmware and try to overflow the RCP event queue.
+
+selftest: trigger every crash path through the 0xDEAx PAN IDs and check that
+          each one sends a "CRASH ..." STREAM_LOG frame and reboots the chip.
+flood:    put the radio in receive on the mesh channel and send Spinel
+          requests faster than the RCP answers them.
+"""
+import sys
+import threading
+import time
+from enum import Enum, IntEnum
+
+import serial
+
+CHANNEL = 12
+PANID = 0xF313
+CAP_OPENTHREAD_LOG_METADATA = 513
+RESET_STATUSES = range(112, 129)
+
+
+class Cmd(IntEnum):
+    RESET = 1
+    GET = 2
+    SET = 3
+    IS = 6
+
+
+class Prop(IntEnum):
+    LAST_STATUS = 0
+    NCP_VERSION = 2
+    CAPS = 5
+    PHY_ENABLED = 0x20
+    PHY_CHAN = 0x21
+    MAC_15_4_PANID = 0x36
+    MAC_RAW_STREAM_ENABLED = 0x37
+    STREAM_RAW = 0x71
+    STREAM_LOG = 0x74
+
+
+class Mode(Enum):
+    SELFTEST = "selftest"
+    FLOOD = "flood"
+
+
+class Frame:
+    def __init__(self, tid: int, cmd: int, prop: int, value: bytes):
+        self.tid = tid
+        self.cmd = cmd
+        self.prop = prop
+        self.value = value
+
+
+class SelfTest:
+    def __init__(self, panid: int, name: str, expect: str):
+        self.panid = panid
+        self.name = name
+        self.expect = expect
+
+
+SELF_TESTS = [
+    SelfTest(0xDEA1, "hard fault (INVSTATE branch)", "CRASH hardfault"),
+    SelfTest(0xDEA2, "spin with interrupts off", "CRASH nmi/watchdog"),
+    SelfTest(0xDEA3, "assert", "CRASH assert"),
+    SelfTest(0xDEA4, "RF driver error callback", "CRASH rf-error"),
+    SelfTest(0xDEA5, "spin in processing task", "CRASH nmi/watchdog"),
+    SelfTest(0xDEA6, "processing queue overflow", "CRASH assert"),
+]
+
+
+def fcs16(data: bytes) -> int:
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0x8408 if crc & 1 else crc >> 1
+    return crc ^ 0xFFFF
+
+
+def pack_uint(n: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        if n:
+            out.append(b | 0x80)
+        else:
+            out.append(b)
+            return bytes(out)
+
+
+def unpack_uint(data: bytes) -> tuple[int, int]:
+    n, shift, i = 0, 0, 0
+    while True:
+        b = data[i]
+        n |= (b & 0x7F) << shift
+        i += 1
+        if not b & 0x80:
+            return n, i
+        shift += 7
+
+
+def encode(payload: bytes) -> bytes:
+    crc = fcs16(payload)
+    raw = payload + bytes([crc & 0xFF, crc >> 8])
+    out = bytearray([0x7E])
+    for b in raw:
+        if b in (0x7E, 0x7D, 0x11, 0x13, 0xF8):
+            out += bytes([0x7D, b ^ 0x20])
+        else:
+            out.append(b)
+    out.append(0x7E)
+    return bytes(out)
+
+
+def request(tid: int, cmd: Cmd, prop: Prop, value: bytes = b"") -> bytes:
+    return encode(bytes([0x80 | tid, cmd]) + pack_uint(prop) + value)
+
+
+class Rcp:
+    """Reads frames in a background thread so the RCP's output never backs up."""
+
+    def __init__(self, ser: serial.Serial):
+        self.ser = ser
+        self.buf = bytearray()
+        self.lock = threading.Lock()
+        self.frames: list[tuple[float, Frame]] = []
+        self.running = True
+        self.thread = threading.Thread(target=self._reader, daemon=True)
+        self.thread.start()
+
+    def _reader(self) -> None:
+        while self.running:
+            self.buf += self.ser.read(self.ser.in_waiting or 1)
+            while self.buf.count(0x7E) >= 2:
+                start = self.buf.index(0x7E)
+                end = self.buf.index(0x7E, start + 1)
+                chunk = bytes(self.buf[start + 1:end])
+                del self.buf[:end]
+                frame = decode(chunk)
+                if frame is not None:
+                    with self.lock:
+                        self.frames.append((time.monotonic(), frame))
+
+    def take(self) -> list[tuple[float, Frame]]:
+        with self.lock:
+            out, self.frames = self.frames, []
+        return out
+
+    def wait_for(self, tid: int, timeout: float = 2.0) -> Frame | None:
+        deadline = time.monotonic() + timeout
+        seen: list[tuple[float, Frame]] = []
+        while time.monotonic() < deadline:
+            for t, f in self.take():
+                if f.tid == tid:
+                    return f
+                seen.append((t, f))
+            time.sleep(0.005)
+        return None
+
+    def stop(self) -> None:
+        self.running = False
+        self.thread.join()
+
+
+def decode(chunk: bytes) -> Frame | None:
+    if not chunk:
+        return None
+    data, esc = bytearray(), False
+    for b in chunk:
+        if esc:
+            data.append(b ^ 0x20)
+            esc = False
+        elif b == 0x7D:
+            esc = True
+        else:
+            data.append(b)
+    if len(data) < 4 or fcs16(bytes(data[:-2])) != data[-2] | (data[-1] << 8):
+        return None
+    body = bytes(data[:-2])
+    prop, n = unpack_uint(body[2:]) if len(body) > 2 else (0, 0)
+    return Frame(body[0] & 0x0F, body[1], prop, body[2 + n:])
+
+
+def describe(frame: Frame) -> str | None:
+    match frame:
+        case Frame(cmd=Cmd.IS, prop=Prop.STREAM_LOG):
+            return "LOG " + frame.value.split(b"\0")[0].decode(errors="replace")
+        case Frame(cmd=Cmd.IS, prop=Prop.LAST_STATUS) if unpack_uint(frame.value)[0] in RESET_STATUSES:
+            return f"RESET status={unpack_uint(frame.value)[0]}"
+        case _:
+            return None
+
+
+def hw_reset(ser: serial.Serial) -> None:
+    ser.dtr = False
+    ser.rts = True
+    time.sleep(0.2)
+    ser.reset_input_buffer()
+    ser.rts = False
+    time.sleep(2.0)
+
+
+def call(rcp: Rcp, cmd: Cmd, prop: Prop, value: bytes = b"") -> Frame:
+    rcp.ser.write(request(1, cmd, prop, value))
+    reply = rcp.wait_for(1)
+    if reply is None:
+        print(f"FAIL: no reply to {cmd.name} {prop.name}", flush=True)
+        sys.exit(1)
+    return reply
+
+
+def check_caps(rcp: Rcp) -> None:
+    value = call(rcp, Cmd.GET, Prop.CAPS).value
+    caps, i = [], 0
+    while i < len(value):
+        n, used = unpack_uint(value[i:])
+        caps.append(n)
+        i += used
+    version = call(rcp, Cmd.GET, Prop.NCP_VERSION).value.split(b"\0")[0].decode()
+    print(f"version: {version}", flush=True)
+    print(f"log metadata cap advertised: {CAP_OPENTHREAD_LOG_METADATA in caps}", flush=True)
+
+
+def watch(rcp: Rcp, seconds: float, since: float) -> list[tuple[float, str]]:
+    events = []
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        for t, f in rcp.take():
+            text = describe(f)
+            if text is not None:
+                events.append((t - since, text))
+                print(f"  +{t - since:6.3f}s {text}", flush=True)
+        time.sleep(0.02)
+    return events
+
+
+def selftest(ser: serial.Serial, rcp: Rcp) -> None:
+    check_caps(rcp)
+    print("idle 20s, expecting no watchdog report:", flush=True)
+    idle = watch(rcp, 20, time.monotonic())
+    print("PASS idle" if not idle else "FAIL idle: unexpected output", flush=True)
+
+    for test in SELF_TESTS:
+        print(f"{test.name} (panid {test.panid:#06x}):", flush=True)
+        # The PAN ID can only be set with the radio enabled.
+        call(rcp, Cmd.SET, Prop.PHY_ENABLED, b"\x01")
+        t0 = time.monotonic()
+        ser.write(request(2, Cmd.SET, Prop.MAC_15_4_PANID, test.panid.to_bytes(2, "little")))
+        events = watch(rcp, 6, t0)
+        crashed = any(text.startswith(f"LOG {test.expect}") for _, text in events)
+        rebooted = any(text.startswith("RESET") for _, text in events)
+        print(f"{'PASS' if crashed and rebooted else 'FAIL'} {test.name}: report={crashed} reboot={rebooted}", flush=True)
+        time.sleep(1)
+
+
+def flood(ser: serial.Serial, rcp: Rcp, seconds: float) -> None:
+    check_caps(rcp)
+    for prop, value in (
+        (Prop.PHY_ENABLED, b"\x01"),
+        (Prop.PHY_CHAN, bytes([CHANNEL])),
+        (Prop.MAC_15_4_PANID, PANID.to_bytes(2, "little")),
+        (Prop.MAC_RAW_STREAM_ENABLED, b"\x01"),
+    ):
+        call(rcp, Cmd.SET, prop, value)
+    print(f"radio receiving on channel {CHANNEL}; flooding NCP_VERSION requests for {seconds:.0f}s", flush=True)
+
+    t0 = time.monotonic()
+    sent = 0
+    replies = 0
+    rx_frames = 0
+    events: list[tuple[float, str]] = []
+    while time.monotonic() - t0 < seconds and not events:
+        ser.write(request(sent % 15 + 1, Cmd.GET, Prop.NCP_VERSION))
+        sent += 1
+        for t, f in rcp.take():
+            match f:
+                case Frame(cmd=Cmd.IS, prop=Prop.NCP_VERSION):
+                    replies += 1
+                case Frame(cmd=Cmd.IS, prop=Prop.STREAM_RAW):
+                    rx_frames += 1
+                case _:
+                    text = describe(f)
+                    if text is not None:
+                        events.append((t - t0, text))
+    events += watch(rcp, 5, t0)
+    print(f"sent {sent} requests, {replies} replies, {rx_frames} radio frames received", flush=True)
+    for t, text in events:
+        print(f"  +{t:6.3f}s {text}", flush=True)
+    ser.write(request(1, Cmd.GET, Prop.NCP_VERSION))
+    alive = rcp.wait_for(1) is not None
+    match (bool(events), alive):
+        case (True, _):
+            print("RESULT: crash reported", flush=True)
+        case (False, False):
+            print("RESULT: RCP hung silently", flush=True)
+        case (False, True):
+            print("RESULT: no crash", flush=True)
+
+
+def main() -> None:
+    mode = Mode(sys.argv[1])
+    with serial.Serial("/dev/thread", 460800, timeout=0.01) as ser:
+        hw_reset(ser)
+        rcp = Rcp(ser)
+        match mode:
+            case Mode.SELFTEST:
+                selftest(ser, rcp)
+            case Mode.FLOOD:
+                flood(ser, rcp, float(sys.argv[2]) if len(sys.argv) > 2 else 60)
+        rcp.stop()
+        hw_reset(ser)
+
+
+main()
