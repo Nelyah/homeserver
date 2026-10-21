@@ -51,7 +51,9 @@ class Frame:
 
 
 class SelfTest:
-    def __init__(self, panid: int, name: str, expect: str):
+    """expect is the report's prefix, or None when the RCP must survive."""
+
+    def __init__(self, panid: int, name: str, expect: str | None):
         self.panid = panid
         self.name = name
         self.expect = expect
@@ -63,7 +65,7 @@ SELF_TESTS = [
     SelfTest(0xDEA3, "assert", "CRASH assert"),
     SelfTest(0xDEA4, "RF driver error callback", "CRASH rf-error"),
     SelfTest(0xDEA5, "spin in processing task", "CRASH nmi/watchdog"),
-    SelfTest(0xDEA6, "processing queue overflow", "CRASH assert"),
+    SelfTest(0xDEA6, "event burst (must not crash)", None),
 ]
 
 
@@ -247,9 +249,17 @@ def selftest(ser: serial.Serial, rcp: Rcp) -> None:
         t0 = time.monotonic()
         ser.write(request(2, Cmd.SET, Prop.MAC_15_4_PANID, test.panid.to_bytes(2, "little")))
         events = watch(rcp, 6, t0)
-        crashed = any(text.startswith(f"LOG {test.expect}") for _, text in events)
-        rebooted = any(text.startswith("RESET") for _, text in events)
-        print(f"{'PASS' if crashed and rebooted else 'FAIL'} {test.name}: report={crashed} reboot={rebooted}", flush=True)
+        match test.expect:
+            case None:
+                ser.write(request(3, Cmd.GET, Prop.NCP_VERSION))
+                alive = rcp.wait_for(3) is not None
+                ok = alive and not events
+                print(f"{'PASS' if ok else 'FAIL'} {test.name}: alive={alive} output={len(events)}", flush=True)
+            case prefix:
+                crashed = any(text.startswith(f"LOG {prefix}") for _, text in events)
+                rebooted = any(text.startswith("RESET") for _, text in events)
+                ok = crashed and rebooted
+                print(f"{'PASS' if ok else 'FAIL'} {test.name}: report={crashed} reboot={rebooted}", flush=True)
         time.sleep(1)
 
 

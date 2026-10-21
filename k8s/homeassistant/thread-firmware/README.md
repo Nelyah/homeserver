@@ -13,7 +13,7 @@ Build:
 ```sh
 git clone -b rcp-fixes --recurse-submodules git@forgejo-ssh.forgejo.svc.k8s.nelyah.eu:Nelyah/OpenThread-TexasInstruments-firmware.git
 cd OpenThread-TexasInstruments-firmware
-scripts/build-sonoff-p.sh 2025.3.1-crashreport   # dist/*.hex and dist/*.out (ELF)
+scripts/build-sonoff-p.sh 2025.3.1-queuefix   # dist/*.hex and dist/*.out (ELF)
 ```
 
 Flash with `../flash-thread-radio.sh [hex]`. After flashing with cc2538-bsl
@@ -23,7 +23,8 @@ the chip stays in the bootloader until an RTS reset or replug.
 
 | Hex | Source | Status |
 | --- | --- | --- |
-| `..._crashreport.hex` | firmware `875c094` (ot-ti `158aa53`, openthread `49b6e62`) | flashed 2026-10-21 |
+| `..._queuefix.hex` | firmware `6e95079` (ot-ti `d1cb106`, openthread `49b6e62`) | flashed 2026-10-21 |
+| `..._crashreport.hex` (git history, `91151e4`) | firmware `875c094` (ot-ti `158aa53`) | crash reporting only, superseded |
 | `..._srcmatchfix2.hex` | ot-ti `fa3dd12` + openthread `49b6e62` (built from patches before the forks existed) | hung 2026-10-21 |
 | `..._2025_3_1.hex` | upstream 2025.3.1 release | rollback |
 
@@ -38,7 +39,7 @@ Koenkk/OpenThread-TexasInstruments-firmware#7 (fixed in the ot-ti fork).
 `srcmatch_test.py` reproduces it: it inserts and removes extended addresses
 75 times and fails if a REMOVE goes unanswered.
 
-## Event queue overflow (open, 2026-10-21)
+## Event queue overflow (fixed, 2026-10-21)
 
 The srcmatchfix2 image hung again (`radio tx timeout`, then `Init()
 Failure` until an RTS reset). Every fatal path in the stock firmware is a
@@ -57,12 +58,20 @@ up; once 16 are queued the next `mq_send` fails and the assert spins in the
 interrupt forever. The stock image hangs silently under the flood; the
 crashreport image reports
 `CRASH assert .../system.c:183 platformUartSignal (0 == ret) ipsr=00000015`
-(UART0 IRQ) or `system.c:215 platformRadioSignal` and reboots. Not fixed yet.
+(UART0 IRQ) or `system.c:215 platformRadioSignal` and reboots.
+
+Fixed in ot-ti `d1cb106`: signals OR their event bits into a per-command
+accumulator and only post when the command has no message queued, so the
+queue holds at most one message per command. `platformUartProcess` drains
+every buffered UART chunk per wake-up. Before the fix 5 of 6 floods crashed
+within 20 s; after it, 3 x 60 s floods ran without a crash. Under the flood
+the RCP still drops most input (6 x 256 B UART buffers), which otbr never
+gets close to since it waits for replies.
 
 `crash_test.py` (otbr stopped, pyserial, `/dev/thread`):
-`selftest` triggers each crash path and checks for the report and reboot;
+`selftest` triggers each crash path and checks for the report and reboot
+(0xDEA6, an event burst, must not crash);
 `flood <seconds>` sends Spinel requests faster than the RCP answers them.
-The overflow is a race: the flood usually triggers it within 20 s, not always.
 
 To decode addresses in a report: `arm-none-eabi-addr2line -f -e dist/<image>.out <pc>`
 (builds are reproducible apart from the embedded build date).
