@@ -23,7 +23,8 @@ the chip stays in the bootloader until an RTS reset or replug.
 
 | Hex | Source | Status |
 | --- | --- | --- |
-| `..._bughunt.hex` | firmware `22fd171` (ot-ti `054a3da`, openthread `49b6e62`) | flashed 2026-10-21 |
+| `..._ackdiag.hex` (not in tree) | ot-ti `diag-ack` `d41a758` (bughunt + ACK counters) | flashed 2026-10-21 09:35 UTC, temporary diagnostic |
+| `..._bughunt.hex` | firmware `22fd171` (ot-ti `054a3da`, openthread `49b6e62`) | flashed 2026-10-21, replaced by ackdiag |
 | `..._queuefix.hex` | firmware `6e95079` (ot-ti `d1cb106`) | superseded, loses full 256-byte UART chunks |
 | `..._crashreport.hex` (git history, `91151e4`) | firmware `875c094` (ot-ti `158aa53`) | crash reporting only, superseded |
 | `..._srcmatchfix2.hex` | ot-ti `fa3dd12` + openthread `49b6e62` (built from patches before the forks existed) | hung 2026-10-21 |
@@ -94,9 +95,25 @@ Found by reading `ot-ti/src` after the queue fix, in ot-ti `7027fc2..054a3da`:
   read with `ldrd`, and coalesced radio events for the state being left
   were ignored.
 
+Correction: every image above advertised capability 513 (`MAC_RAW`), not
+518 (`OPENTHREAD_LOG_METADATA`), so otbr dropped the crash reports; they only
+show in its debug-level Spinel frame dump (`key:STREAM_LOG, level:2,
+log:CRASH ...`). Fixed in ot-ti `2f626e3` (log output APP), not flashed yet.
+
 Not fixed: `otPlatTimeGet` wraps every 72 minutes (32-bit µs; only matters
 for CSL), incoming frames that requested an ACK stay in the RX queue until
 an ACK-done event, faults before `crashReportInit` still spin silently.
+
+## Duplicate received frames (2026-10-21, open)
+
+otbr's `RxDuplicated` is 5-10% of `RxUnicast`: neighbours retransmit frames
+we received because they did not get our ACK. The `ackdiag` build counts
+inside the RCP: all ACK-requesting frames were 802.15.4-2006 and the radio
+core sent exactly one auto ACK per frame (264/264), so the RCP does ACK.
+The router table shows the link is asymmetric (LQ Out below LQ In for
+0x2000, 0xd000, 0x5c00), and otbr runs at the RCP default TX power of 0 dBm
+while the CC2652P can do +20 dBm. Next step: raise the TX power (e.g.
+`ot-ctl txpower 10`, not persistent) and compare `RxDuplicated` and LQ Out.
 
 `crash_test.py` (otbr stopped, pyserial, `/dev/thread`):
 `selftest` triggers each crash path and checks for the report and reboot
