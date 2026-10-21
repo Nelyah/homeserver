@@ -13,7 +13,7 @@ Build:
 ```sh
 git clone -b rcp-fixes --recurse-submodules git@forgejo-ssh.forgejo.svc.k8s.nelyah.eu:Nelyah/OpenThread-TexasInstruments-firmware.git
 cd OpenThread-TexasInstruments-firmware
-scripts/build-sonoff-p.sh 2025.3.1-queuefix   # dist/*.hex and dist/*.out (ELF)
+scripts/build-sonoff-p.sh 2025.3.1-bughunt    # dist/*.hex and dist/*.out (ELF)
 ```
 
 Flash with `../flash-thread-radio.sh [hex]`. After flashing with cc2538-bsl
@@ -23,7 +23,8 @@ the chip stays in the bootloader until an RTS reset or replug.
 
 | Hex | Source | Status |
 | --- | --- | --- |
-| `..._queuefix.hex` | firmware `6e95079` (ot-ti `d1cb106`, openthread `49b6e62`) | flashed 2026-10-21 |
+| `..._bughunt.hex` | firmware `22fd171` (ot-ti `054a3da`, openthread `49b6e62`) | flashed 2026-10-21 |
+| `..._queuefix.hex` | firmware `6e95079` (ot-ti `d1cb106`) | superseded, loses full 256-byte UART chunks |
 | `..._crashreport.hex` (git history, `91151e4`) | firmware `875c094` (ot-ti `158aa53`) | crash reporting only, superseded |
 | `..._srcmatchfix2.hex` | ot-ti `fa3dd12` + openthread `49b6e62` (built from patches before the forks existed) | hung 2026-10-21 |
 | `..._2025_3_1.hex` | upstream 2025.3.1 release | rollback |
@@ -68,10 +69,42 @@ within 20 s; after it, 3 x 60 s floods ran without a crash. Under the flood
 the RCP still drops most input (6 x 256 B UART buffers), which otbr never
 gets close to since it waits for replies.
 
+## Review fixes (2026-10-21)
+
+Found by reading `ot-ti/src` after the queue fix, in ot-ti `7027fc2..054a3da`:
+
+- UART: `readLen` was a `uint8_t`, so a read that filled the 256-byte buffer
+  (input with no idle gap, e.g. two Spinel frames back to back) was queued
+  with length 0 and dropped. `crash_test.py burst` (420-byte writes) lost
+  37 of 60 requests per write before, none after.
+- UART: draining every queued chunk per wake-up (from the queue fix) never
+  returns under continuous input; the watchdog reset the chip during a
+  flood once the truncation above stopped dropping chunks. Now one chunk per
+  wake-up.
+- OpenThread's `OT_ASSERT` is a bare `while (1)` in this build, and the
+  SubMac asserts on any error from `otPlatRadioTransmit`/`Receive`. Transmit
+  failures are now reported through TxDone instead.
+- A transmission requested while an Enh-ACK was being sent (RxTxAck) was
+  only started on that ACK's TX_DONE; other exits from RxTxAck lost it and
+  the SubMac waited forever (host `radio tx timeout`). Only devices sending
+  802.15.4-2015 frames (CSL, Enh-ACK probing) take this path; none of the
+  current neighbours do.
+- Smaller: ACK scheduling checked the wrong handle, an RX command ending in
+  the same callback as a frame was not restarted, the extended address was
+  read with `ldrd`, and coalesced radio events for the state being left
+  were ignored.
+
+Not fixed: `otPlatTimeGet` wraps every 72 minutes (32-bit µs; only matters
+for CSL), incoming frames that requested an ACK stay in the RX queue until
+an ACK-done event, faults before `crashReportInit` still spin silently.
+
 `crash_test.py` (otbr stopped, pyserial, `/dev/thread`):
 `selftest` triggers each crash path and checks for the report and reboot
 (0xDEA6, an event burst, must not crash);
-`flood <seconds>` sends Spinel requests faster than the RCP answers them.
+`flood <seconds>` sends Spinel requests faster than the RCP answers them;
+`burst` sends 420-byte writes of requests and expects every one answered;
+`tx` transmits 230 raw frames on channel 26 and expects every one reported
+done.
 
 To decode addresses in a report: `arm-none-eabi-addr2line -f -e dist/<image>.out <pc>`
 (builds are reproducible apart from the embedded build date).

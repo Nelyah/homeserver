@@ -4,6 +4,11 @@ selftest: trigger every crash path through the 0xDEAx PAN IDs and check that
           each one sends a "CRASH ..." STREAM_LOG frame and reboots the chip.
 flood:    put the radio in receive on the mesh channel and send Spinel
           requests faster than the RCP answers them.
+burst:    send many requests in one write (more than the RCP's 256-byte UART
+          read buffer) and check that every one is answered.
+tx:       transmit raw frames (broadcast, and unicast to a missing node so
+          they end with NoAck) on an unused channel and check that every
+          transmission is reported done.
 """
 import sys
 import threading
@@ -14,6 +19,8 @@ import serial
 
 CHANNEL = 12
 PANID = 0xF313
+TEST_CHANNEL = 26  # not used by the mesh
+TEST_PANID = 0x7E57
 CAP_OPENTHREAD_LOG_METADATA = 513
 RESET_STATUSES = range(112, 129)
 
@@ -40,6 +47,8 @@ class Prop(IntEnum):
 class Mode(Enum):
     SELFTEST = "selftest"
     FLOOD = "flood"
+    BURST = "burst"
+    TX = "tx"
 
 
 class Frame:
@@ -307,6 +316,66 @@ def flood(ser: serial.Serial, rcp: Rcp, seconds: float) -> None:
             print("RESULT: no crash", flush=True)
 
 
+def burst(ser: serial.Serial, rcp: Rcp, rounds: int = 5, per_round: int = 60) -> None:
+    check_caps(rcp)
+    one = request(1, Cmd.GET, Prop.PHY_CHAN)
+    print(f"{rounds} rounds of {per_round} requests, {per_round * len(one)} bytes per write", flush=True)
+    lost = 0
+    for n in range(rounds):
+        ser.write(b"".join(request(i % 15 + 1, Cmd.GET, Prop.PHY_CHAN) for i in range(per_round)))
+        time.sleep(1.0)
+        replies = sum(1 for _, f in rcp.take() if f.cmd == Cmd.IS and f.prop == Prop.PHY_CHAN)
+        lost += per_round - replies
+        print(f"  round {n}: {replies}/{per_round} answered", flush=True)
+    print(f"RESULT: {'PASS' if lost == 0 else 'FAIL'} burst, {lost} requests unanswered", flush=True)
+
+
+class TxKind(Enum):
+    BROADCAST = "broadcast"
+    UNICAST = "unicast"
+
+
+def mac_frame(kind: TxKind, seq: int) -> bytes:
+    src = bytes.fromhex("0102030405060708")
+    match kind:
+        case TxKind.BROADCAST:
+            fcf, dst = 0xD841, 0xFFFF  # data, PAN ID compression, short dst, ext src
+        case TxKind.UNICAST:
+            fcf, dst = 0xD861, 0x1234  # same with ACK request, to a node that isn't there
+    psdu = fcf.to_bytes(2, "little") + bytes([seq]) + TEST_PANID.to_bytes(2, "little") + dst.to_bytes(2, "little")
+    return psdu + src + b"test" + b"\0\0"  # FCS is filled in by the radio
+
+
+def tx(ser: serial.Serial, rcp: Rcp, counts: tuple[int, int] = (200, 30)) -> None:
+    check_caps(rcp)
+    for prop, value in (
+        (Prop.PHY_ENABLED, b"\x01"),
+        (Prop.PHY_CHAN, bytes([TEST_CHANNEL])),
+        (Prop.MAC_15_4_PANID, TEST_PANID.to_bytes(2, "little")),
+        (Prop.MAC_RAW_STREAM_ENABLED, b"\x01"),
+    ):
+        call(rcp, Cmd.SET, prop, value)
+    ok = True
+    for kind, count in zip(TxKind, counts):
+        statuses: list[int] = []
+        for seq in range(count):
+            psdu = mac_frame(kind, seq & 0xFF)
+            rcp.ser.write(request(4, Cmd.SET, Prop.STREAM_RAW, len(psdu).to_bytes(2, "little") + psdu + bytes([TEST_CHANNEL])))
+            reply = rcp.wait_for(4, timeout=1.0)
+            match reply:
+                case Frame(cmd=Cmd.IS, prop=Prop.LAST_STATUS):
+                    statuses.append(unpack_uint(reply.value)[0])
+                case _:
+                    statuses.append(-1)
+        missing = statuses.count(-1)
+        summary = ", ".join(f"status {s}: {statuses.count(s)}" for s in sorted(set(statuses)))
+        print(f"  {kind.value}: {count} sent, {summary}", flush=True)
+        ok = ok and missing == 0
+    ser.write(request(1, Cmd.GET, Prop.NCP_VERSION))
+    alive = rcp.wait_for(1) is not None
+    print(f"RESULT: {'PASS' if ok and alive else 'FAIL'} tx, alive={alive}", flush=True)
+
+
 def main() -> None:
     mode = Mode(sys.argv[1])
     with serial.Serial("/dev/thread", 460800, timeout=0.01) as ser:
@@ -317,6 +386,10 @@ def main() -> None:
                 selftest(ser, rcp)
             case Mode.FLOOD:
                 flood(ser, rcp, float(sys.argv[2]) if len(sys.argv) > 2 else 60)
+            case Mode.BURST:
+                burst(ser, rcp)
+            case Mode.TX:
+                tx(ser, rcp)
         rcp.stop()
         hw_reset(ser)
 
