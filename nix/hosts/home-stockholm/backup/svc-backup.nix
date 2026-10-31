@@ -12,6 +12,8 @@
 
   secretsRoot = config.homeserver.paths.secretsRoot;
   resticEnv = env: "${secretsRoot}/restic/${env}.env";
+  resticCacheDirectory = "restic";
+  resticCachePath = "/var/cache/${resticCacheDirectory}";
 
   svcPackage = import ./svc {inherit pkgs;};
   svcBin = "${svcPackage}/bin/svc";
@@ -54,10 +56,12 @@ in {
       after = ["network-online.target" "vault-agent.service"];
       wants = ["network-online.target" "vault-agent.service"];
       requires = ["vault-agent.service"];
+      environment.RESTIC_CACHE_DIR = resticCachePath;
       serviceConfig = {
         Type = "oneshot";
         TimeoutStartSec = "12h";
         TimeoutStopSec = "30m";
+        CacheDirectory = resticCacheDirectory;
         EnvironmentFile = resticEnv "local";
       };
       script = "${svcBin} backup local all";
@@ -69,10 +73,12 @@ in {
       after = ["network-online.target" "vault-agent.service" "backup.service"];
       wants = ["network-online.target" "vault-agent.service"];
       requires = ["vault-agent.service"];
+      environment.RESTIC_CACHE_DIR = resticCachePath;
       serviceConfig = {
         Type = "oneshot";
         TimeoutStartSec = "12h";
         TimeoutStopSec = "30m";
+        CacheDirectory = resticCacheDirectory;
         EnvironmentFile = resticEnv "remote";
       };
       script = "${svcBin} backup remote all";
