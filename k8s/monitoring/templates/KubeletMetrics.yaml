@@ -1,0 +1,35 @@
+{{- $namespace := required "app.name is required" (default .Values.app.name .Values.app.namespace) -}}
+{{- $roleName := printf "%s-prometheus-kubelet-metrics" $namespace -}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-kubelet-metrics
+  namespace: {{ $namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $roleName }}
+rules:
+  - apiGroups: [""]
+    # Container CPU/memory dashboard panels need the kubelet's measurements.
+    # Its authenticated endpoint denies this service account without this grant.
+    # Restrict it to metrics on this node instead of granting general proxy access.
+    resources: ["nodes/metrics"]
+    resourceNames: [{{ .Values.kubeletMetrics.nodeName | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $roleName }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $roleName }}
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-kubelet-metrics
+    namespace: {{ $namespace }}

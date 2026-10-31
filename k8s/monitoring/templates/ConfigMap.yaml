@@ -21,11 +21,11 @@ data:
 kind: ConfigMap
 apiVersion: v1
 metadata:
-  name: promtail-config
+  name: alloy-config
   namespace: {{ $namespace }}
 data:
-  promtail_config.yml: |-
-{{ .Files.Get "config/promtail_config.yml" | nindent 4 }}
+  config.alloy: |-
+{{ .Files.Get "config/config.alloy" | nindent 4 }}
 ---
 kind: ConfigMap
 apiVersion: v1
@@ -34,4 +34,4 @@ metadata:
   namespace: {{ $namespace }}
 data:
   prometheus.yml: |-
-{{ .Files.Get "config/prometheus.yml" | nindent 4 }}
+{{ tpl (.Files.Get "config/prometheus.yml") . | nindent 4 }}

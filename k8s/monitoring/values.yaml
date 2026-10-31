@@ -1,13 +1,11 @@
 app:
   name: monitoring
-
   secrets:
     vaultPath: influxdb
     includeKeys:
       - DOCKER_INFLUXDB_INIT_USERNAME
       - DOCKER_INFLUXDB_INIT_PASSWORD
       - DOCKER_INFLUXDB_INIT_ORG
-
   persistentVolumeClaims:
     - name: grafana-data
       storage: 1Gi
@@ -15,7 +13,10 @@ app:
       storage: 1Gi
     - name: prometheus-data
       storage: 5Gi
-
+    - name: alloy-data
+      storage: 1Gi
+    - name: loki-data
+      storage: 5Gi
   services:
     - name: grafana
       spec:
@@ -62,16 +63,15 @@ app:
             targetPort: metrics
         selector:
           app: node-exporter
-    - name: cadvisor
+    - name: alloy
       spec:
         type: ClusterIP
         ports:
-          - appProtocol: http
-            port: 8080
+          - port: 12345
             targetPort: http
+            appProtocol: http
         selector:
-          app: cadvisor
-
+          app: alloy
   deployments:
     - name: grafana
       replicas: 1
@@ -88,8 +88,8 @@ app:
                   path: grafana.ini
         containers:
           - name: grafana
-            image: grafana/grafana-oss:latest
-            imagePullPolicy: Always
+            image: grafana/grafana-oss:latest@sha256:5dad0df181cb644a14e13617b913b261a54f7d4fd4510721dba420929f35bea2
+            imagePullPolicy: IfNotPresent
             env:
               - name: TZ
                 value: Europe/Stockholm
@@ -107,7 +107,28 @@ app:
             ports:
               - containerPort: 3000
                 name: http
-
+            resources:
+              limits:
+                cpu: '1'
+                ephemeral-storage: 512Mi
+                memory: 768Mi
+              requests:
+                cpu: 25m
+                ephemeral-storage: 64Mi
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              runAsGroup: 0
+              runAsNonRoot: true
+              runAsUser: 472
+        securityContext:
+          fsGroup: 0
+          fsGroupChangePolicy: OnRootMismatch
+          seccompProfile:
+            type: RuntimeDefault
     - name: loki
       replicas: 1
       spec:
@@ -118,10 +139,13 @@ app:
               items:
                 - key: loki_config.yml
                   path: loki_config.yml
+          - name: loki-data
+            persistentVolumeClaim:
+              claimName: loki-data
         containers:
           - name: loki
-            image: grafana/loki:latest
-            imagePullPolicy: Always
+            image: grafana/loki:latest@sha256:1107dd5274e0ada47e42472b7a7e71f3b2a2fe878878108f3e2f9e51528f0193
+            imagePullPolicy: IfNotPresent
             args:
               - -config.file=/etc/loki/loki_config.yml
             volumeMounts:
@@ -129,39 +153,111 @@ app:
                 name: loki-config
                 subPath: loki_config.yml
                 readOnly: true
+              - mountPath: /loki
+                name: loki-data
             ports:
               - containerPort: 3100
                 name: http
-
-    - name: promtail
+            resources:
+              limits:
+                cpu: '1'
+                ephemeral-storage: 2Gi
+                memory: 768Mi
+              requests:
+                cpu: 25m
+                ephemeral-storage: 64Mi
+                memory: 192Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              runAsGroup: 10001
+              runAsNonRoot: true
+              runAsUser: 10001
+        securityContext:
+          fsGroup: 10001
+          fsGroupChangePolicy: OnRootMismatch
+          seccompProfile:
+            type: RuntimeDefault
+    - name: alloy
       replicas: 1
       spec:
-        volumes:
-          - name: promtail-config
-            configMap:
-              name: promtail-config
-              items:
-                - key: promtail_config.yml
-                  path: promtail_config.yml
-          - name: host-var-log
-            hostPath:
-              path: /var/log
-              type: Directory
         containers:
-          - name: promtail
-            image: grafana/promtail:latest
-            imagePullPolicy: Always
-            args:
-              - -config.file=/etc/promtail/promtail_config.yml
+          - args:
+              - run
+              - /etc/alloy/config.alloy
+              - --storage.path=/var/lib/alloy
+              - --server.http.listen-addr=0.0.0.0:12345
+              - --disable-reporting
+            image: grafana/alloy:v1.20.0@sha256:f111cce835516c5f99166342be7038496b52ced16667be5a11e19258a3e4cd30
+            imagePullPolicy: IfNotPresent
+            name: alloy
+            ports:
+              - containerPort: 12345
+                name: http
+            readinessProbe:
+              httpGet:
+                path: /-/ready
+                port: http
+              periodSeconds: 10
+            resources:
+              limits:
+                cpu: 500m
+                ephemeral-storage: 256Mi
+                memory: 384Mi
+              requests:
+                cpu: 25m
+                ephemeral-storage: 64Mi
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              readOnlyRootFilesystem: true
+              # Pod log collection needs to traverse the host's kubelet log
+              # directories, which are root-owned and mode 0750. A non-root
+              # collector cannot enter them, so use their owner UID with all
+              # capabilities dropped and the host logs mounted read-only.
+              runAsUser: 0
             volumeMounts:
-              - mountPath: /etc/promtail/promtail_config.yml
-                name: promtail-config
-                subPath: promtail_config.yml
+              - mountPath: /etc/alloy
+                name: alloy-config
                 readOnly: true
               - mountPath: /var/log
                 name: host-var-log
                 readOnly: true
-
+              - mountPath: /var/lib/alloy
+                name: alloy-data
+              - name: host-runtime-journal
+                mountPath: /run/log/journal
+                readOnly: true
+              - name: host-machine-id
+                mountPath: /etc/machine-id
+                readOnly: true
+        securityContext:
+          seccompProfile:
+            type: RuntimeDefault
+        volumes:
+          - configMap:
+              name: alloy-config
+            name: alloy-config
+          - hostPath:
+              path: /var/log
+              type: Directory
+            name: host-var-log
+          - name: alloy-data
+            persistentVolumeClaim:
+              claimName: alloy-data
+          - name: host-runtime-journal
+            hostPath:
+              path: /run/log/journal
+              type: DirectoryOrCreate
+          - name: host-machine-id
+            hostPath:
+              path: /etc/machine-id
+              type: File
     - name: influxdb
       replicas: 1
       spec:
@@ -171,8 +267,8 @@ app:
               claimName: influxdb-data
         containers:
           - name: influxdb
-            image: influxdb:latest
-            imagePullPolicy: Always
+            image: influxdb:latest@sha256:05d6fb735bc22449c401094d42846123a24e3325d3a6e092242a45bfd68fff21
+            imagePullPolicy: IfNotPresent
             envFrom:
               - secretRef:
                   name: monitoring
@@ -191,11 +287,53 @@ app:
             ports:
               - containerPort: 8086
                 name: http
-
+            # Wait for the database to start successfully before accepting rollout.
+            readinessProbe:
+              httpGet:
+                path: /health
+                port: http
+              initialDelaySeconds: 5
+              periodSeconds: 5
+              timeoutSeconds: 2
+            resources:
+              limits:
+                cpu: '1'
+                ephemeral-storage: 1Gi
+                memory: 1024Mi
+              requests:
+                cpu: 50m
+                ephemeral-storage: 64Mi
+                memory: 384Mi
+            # This image supports initialization directly as the database user.
+            # Existing/restored data must be writable by UID 1000. The current
+            # PVC is already owned by that UID; fresh local-path volumes are
+            # provisioned writable, so startup needs no ownership-changing grant.
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+        securityContext:
+          seccompProfile:
+            type: RuntimeDefault
     - name: prometheus
       replicas: 1
       spec:
         volumes:
+          - name: kubelet-credentials
+            projected:
+              sources:
+                - serviceAccountToken:
+                    expirationSeconds: 3600
+                    path: token
+                - configMap:
+                    items:
+                      - key: ca.crt
+                        path: ca.crt
+                    name: kube-root-ca.crt
           - name: prometheus-data
             persistentVolumeClaim:
               claimName: prometheus-data
@@ -207,11 +345,16 @@ app:
                   path: prometheus.yml
         containers:
           - name: prometheus
-            image: prom/prometheus:latest
-            imagePullPolicy: Always
+            image: prom/prometheus:latest@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+            imagePullPolicy: IfNotPresent
             args:
               - --config.file=/etc/prometheus/prometheus.yml
+              - --storage.tsdb.retention.size=8GB
+              - --storage.tsdb.retention.time=30d
             volumeMounts:
+              - mountPath: /var/run/secrets/kubelet-metrics
+                name: kubelet-credentials
+                readOnly: true
               - mountPath: /prometheus
                 name: prometheus-data
               - mountPath: /etc/prometheus/prometheus.yml
@@ -221,7 +364,30 @@ app:
             ports:
               - containerPort: 9090
                 name: http
-
+            resources:
+              limits:
+                cpu: '1'
+                ephemeral-storage: 512Mi
+                memory: 768Mi
+              requests:
+                cpu: 50m
+                ephemeral-storage: 64Mi
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              runAsGroup: 65534
+              runAsNonRoot: true
+              runAsUser: 65534
+        automountServiceAccountToken: false
+        securityContext:
+          fsGroup: 65534
+          fsGroupChangePolicy: OnRootMismatch
+          seccompProfile:
+            type: RuntimeDefault
+        serviceAccountName: prometheus-kubelet-metrics
     - name: node-exporter
       replicas: 1
       spec:
@@ -238,21 +404,24 @@ app:
               type: Socket
         containers:
           - name: node-exporter
-            image: quay.io/prometheus/node-exporter:latest
-            imagePullPolicy: Always
+            image: quay.io/prometheus/node-exporter:latest@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+            imagePullPolicy: IfNotPresent
             args:
               - --path.rootfs=/host
               - --path.procfs=/host/proc
               - --path.sysfs=/host/sys
               - --web.listen-address=:19100
               - --collector.systemd
-              # this is causing some issues with the collector failing because of
-              # "invalid argument." since I am not using it especially, I disable it
-              # to avoid having the process fail on repeat
               - --no-collector.thermal_zone
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+              runAsGroup: 65534
+              runAsNonRoot: true
+              runAsUser: 65534
             volumeMounts:
               - mountPath: /host
                 name: host-root
@@ -263,71 +432,18 @@ app:
             ports:
               - containerPort: 19100
                 name: metrics
-
-    - name: cadvisor
-      replicas: 1
-      spec:
-        volumes:
-          - name: host-root
-            hostPath:
-              path: /
-              type: Directory
-          - name: host-var-run
-            hostPath:
-              path: /var/run
-              type: Directory
-          - name: host-sys
-            hostPath:
-              path: /sys
-              type: Directory
-          - name: docker-data
-            hostPath:
-              path: /data/docker-data
-              type: Directory
-          - name: dev-disk
-            hostPath:
-              path: /dev/disk
-              type: Directory
-          - name: dev-kmsg
-            hostPath:
-              path: /dev/kmsg
-              type: CharDevice
-        containers:
-          - name: cadvisor
-            image: gcr.io/cadvisor/cadvisor:latest
-            imagePullPolicy: Always
-            args:
-              - --housekeeping_interval=1m0s
-              # The reference_memory metrics is disable because I was getting an error
-              # when reading smap files... see https://github.com/google/cadvisor/issues/3139
-              - --disable_metrics=disk,referenced_memory
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
-                add:
-                  - SYS_ADMIN
-            volumeMounts:
-              - mountPath: /rootfs
-                name: host-root
-                readOnly: true
-              - mountPath: /var/run
-                name: host-var-run
-                readOnly: true
-              - mountPath: /sys
-                name: host-sys
-                readOnly: true
-              - mountPath: /var/lib/docker
-                name: docker-data
-                readOnly: true
-              - mountPath: /dev/disk
-                name: dev-disk
-                readOnly: true
-              - mountPath: /dev/kmsg
-                name: dev-kmsg
-                readOnly: true
-            ports:
-              - containerPort: 8080
-                name: http
+            resources:
+              limits:
+                cpu: 500m
+                ephemeral-storage: 64Mi
+                memory: 128Mi
+              requests:
+                cpu: 20m
+                ephemeral-storage: 16Mi
+                memory: 32Mi
+        securityContext:
+          seccompProfile:
+            type: RuntimeDefault
+kubeletMetrics:
+  address: 192.168.1.214:10250
+  nodeName: home-stockholm
