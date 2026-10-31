@@ -127,6 +127,8 @@ deployments:
               value: "22"
             - name: FORGEJO__service__DISABLE_REGISTRATION
               value: "true"
+            - name: FORGEJO__repository__ENABLE_PUSH_CREATE_USER
+              value: "true"
           volumeMounts:
             - mountPath: /data
               name: forgejo-data
