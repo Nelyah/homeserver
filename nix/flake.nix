@@ -20,7 +20,7 @@
     };
 
     codex-acp-nix = {
-      url = "git+ssh://git@forgejo-ssh.forgejo.svc.k8s.nelyah.eu/Nelyah/codex-acp-nix.git?ref=main";
+      url = "git+https://git.nelyah.eu/Nelyah/codex-acp-nix.git?ref=main";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
@@ -194,7 +194,8 @@
           nixpkgs.legacyPackages.${linuxSystem}.writeShellScript "switch" ''
             set -euo pipefail
             HOSTNAME=$(${nixpkgs.legacyPackages.${linuxSystem}.hostname}/bin/hostname)
-            nixos-rebuild switch --flake ".#$HOSTNAME"
+            # Build as the invoking user; sudo only to activate
+            nixos-rebuild switch --sudo --flake ".#$HOSTNAME"
           ''
         );
       };
