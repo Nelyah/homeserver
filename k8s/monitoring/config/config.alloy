@@ -1,0 +1,78 @@
+logging {
+  level = "info"
+}
+
+// Preserve this component name and its existing file positions.
+local.file_match "varlogs" {
+  path_targets = [{"__path__" = "/var/log/*.log", "job" = "varlogs"}]
+  sync_period = "10s"
+}
+
+loki.source.file "varlogs" {
+  targets = local.file_match.varlogs.targets
+  forward_to = [loki.write.homeserver.receiver]
+}
+
+local.file_match "pods" {
+  path_targets = [{"__path__" = "/var/log/pods/*/*/*.log", "job" = "pods", "host" = "home-stockholm"}]
+  sync_period = "10s"
+}
+
+// Kubelet log paths contain namespace, pod, and container names.
+discovery.relabel "pods" {
+  targets = local.file_match.pods.targets
+  rule {
+    source_labels = ["__path__"]
+    regex = "/var/log/pods/([^_]+)_([^_]+)_[^/]+/([^/]+)/[^/]+\\.log"
+    target_label = "namespace"
+    replacement = "$1"
+  }
+  rule {
+    source_labels = ["__path__"]
+    regex = "/var/log/pods/([^_]+)_([^_]+)_[^/]+/([^/]+)/[^/]+\\.log"
+    target_label = "pod"
+    replacement = "$2"
+  }
+  rule {
+    source_labels = ["__path__"]
+    regex = "/var/log/pods/([^_]+)_([^_]+)_[^/]+/([^/]+)/[^/]+\\.log"
+    target_label = "container"
+    replacement = "$3"
+  }
+}
+
+loki.source.file "pods" {
+  targets = discovery.relabel.pods.output
+  forward_to = [loki.process.pods.receiver]
+}
+
+loki.process "pods" {
+  stage.cri {}
+  forward_to = [loki.write.homeserver.receiver]
+}
+
+loki.relabel "journal" {
+  forward_to = [loki.write.homeserver.receiver]
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label = "unit"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label = "level"
+  }
+}
+
+// Keep the existing journal cursor; an empty path searches both journal locations.
+loki.source.journal "system" {
+  max_age = "12h"
+  labels = {"job" = "journal", "host" = "home-stockholm"}
+  relabel_rules = loki.relabel.journal.rules
+  forward_to = [loki.write.homeserver.receiver]
+}
+
+loki.write "homeserver" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

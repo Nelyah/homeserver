@@ -82,6 +82,8 @@ releases:
   - name: monitoring
     namespace: monitoring
     chart: ./monitoring
+    values:
+      - ./monitoring/values.yaml
     needs:
       - vault/vault
 

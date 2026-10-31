@@ -4,7 +4,7 @@ server:
   http_listen_port: 3100
 
 common:
-  path_prefix: /tmp/loki
+  path_prefix: /loki
   replication_factor: 1
   ring:
     kvstore:
@@ -22,17 +22,18 @@ schema_config:
 
 storage_config:
   filesystem:
-    directory: /tmp/loki/chunks
+    directory: /loki/chunks
 
 ruler:
   alertmanager_url: http://localhost:9093
 
 ingester:
-    max_chunk_age: 43800h
+  max_chunk_age: 2h
 
 limits_config:
-  ingestion_rate_mb: 1024
-  ingestion_burst_size_mb: 1024
+  ingestion_rate_mb: 4
+  ingestion_burst_size_mb: 8
+  retention_period: 720h
 
   # This is required otherwise it will refuse any sample given that is too old.
   # In my case, the samples coming from promtail and being read from docker, they
@@ -53,3 +54,7 @@ limits_config:
 # If you would like to disable reporting, uncomment the following lines:
 #analytics:
 #  reporting_enabled: false
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem

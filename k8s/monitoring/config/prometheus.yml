@@ -23,8 +23,23 @@ scrape_configs:
     static_configs:
       - targets: ['node-exporter:9100']
 
-  # Example job for cadvisor
+  # Keep the existing job label while collecting from the authenticated kubelet.
   - job_name: 'cadvisor'
     scrape_interval: 60s
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization:
+      credentials_file: /var/run/secrets/kubelet-metrics/token
+    tls_config:
+      ca_file: /var/run/secrets/kubelet-metrics/ca.crt
+      server_name: {{ .Values.kubeletMetrics.nodeName | quote }}
     static_configs:
-      - targets: ['cadvisor:8080']
+      - targets: [{{ .Values.kubeletMetrics.address | quote }}]
+
+  - job_name: 'loki'
+    static_configs:
+      - targets: ['loki:3100']
+
+  - job_name: 'alloy'
+    static_configs:
+      - targets: ['alloy:12345']
