@@ -34,6 +34,7 @@
   systemd.services.homeserver-local-image-refresh = {
     description = "Build and import homeserver local Kubernetes images";
     path = with pkgs; [
+      bash
       docker
       k3s
       kubectl
