@@ -51,6 +51,26 @@ remote_digest() {
     "docker://${image}" 2>/dev/null || true
 }
 
+image_repo() {
+  image="${1%@*}"
+  last_component="${image##*/}"
+  case "$last_component" in
+    *:*) printf '%s\n' "${image%:*}" ;;
+    *) printf '%s\n' "$image" ;;
+  esac
+}
+
+# Layers of the image resolved for our platform; identical layers mean the
+# same image even when the multi-arch index digest differs.
+platform_layers() {
+  image="$(normalize_image "$1")"
+  skopeo inspect \
+    --override-os "$PLATFORM_OS" \
+    --override-arch "$PLATFORM_ARCH" \
+    --format '{{.Layers}}' \
+    "docker://${image}" 2>/dev/null || true
+}
+
 deployment_pod() {
   namespace="$1"
   deployment="$2"
@@ -128,6 +148,11 @@ check_deployment() {
 
     checked=$((checked + 1))
     if [ "$latest_digest" != "$current_digest" ]; then
+      running_layers="$(platform_layers "$(image_repo "$image")@${current_digest}")"
+      if [ -n "$running_layers" ] && [ "$running_layers" = "$(platform_layers "$image")" ]; then
+        echo "Same ${PLATFORM_OS}/${PLATFORM_ARCH} image for ${namespace}/${deployment}/${container}: ${image} (index digest changed only)"
+        continue
+      fi
       echo "Changed image ${namespace}/${deployment}/${container}: ${image}"
       echo "  running: ${current_digest}"
       echo "  remote:  ${latest_digest}"
