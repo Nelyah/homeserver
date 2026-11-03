@@ -18,6 +18,7 @@ Generic homeserver application chart
 | secrets.includeKeys | list | `[]` |  |
 | secrets.mount | string | `"homeserver_secrets"` |  |
 | secrets.vaultPath | string | `""` |  |
+| securityDefaults | bool | `true` |  |
 | services | list | `[]` |  |
 
 ----------------------------------------------

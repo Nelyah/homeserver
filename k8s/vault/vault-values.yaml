@@ -1,4 +1,6 @@
 name: vault
+# Not hardened yet: see HARDENING.md.
+securityDefaults: false
 
 secrets:
   enabled: false
@@ -62,7 +64,7 @@ deployments:
           securityContext:
             capabilities:
               add:
-                - IPC_LOCK
+                - IPC_LOCK  # mlock memory so secrets never hit swap
           volumeMounts:
             - mountPath: /vault/file
               name: vault-data

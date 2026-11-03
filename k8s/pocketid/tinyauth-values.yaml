@@ -74,8 +74,60 @@ deployments:
             - name: TINYAUTH_OAUTH_PROVIDERS_POCKETID_NAME
               value: Pocket ID
           volumeMounts:
-            - mountPath: /data
+            - &id001
+              mountPath: /data
               name: tinyauth-data
           ports:
             - containerPort: 3000
               name: http
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            failureThreshold: 60
+            periodSeconds: 3
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        - name: data-ownership
+          image: busybox:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -ec
+            - chown -R 1000:1000 /data
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            capabilities:
+              add:
+                - CHOWN  # chown app data to the app UID
+                - DAC_OVERRIDE  # enter directories owned by other UIDs
+                - FOWNER  # chmod files it does not own
+            readOnlyRootFilesystem: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - *id001

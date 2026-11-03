@@ -48,3 +48,16 @@ deployments:
           ports:
             - containerPort: 1411
               name: http
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 20m
+              memory: 80Mi
+            limits:
+              memory: 256Mi
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch

@@ -67,6 +67,19 @@ deployments:
             - containerPort: 8888
               name: http
 
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 128Mi
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
   - name: atuin-db
     replicas: 1
     spec:
@@ -94,3 +107,16 @@ deployments:
           ports:
             - containerPort: 5432
               name: postgres
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch

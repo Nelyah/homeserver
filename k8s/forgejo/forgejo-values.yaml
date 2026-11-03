@@ -1,4 +1,6 @@
 name: forgejo
+# Not hardened yet: see HARDENING.md.
+securityDefaults: false
 
 secrets:
   vaultPath: forgejo
@@ -74,7 +76,6 @@ deployments:
               cpu: 10m
               memory: 32Mi
             limits:
-              cpu: 500m
               memory: 512Mi
           command:
             - sh
@@ -211,7 +212,6 @@ deployments:
               cpu: 100m
               memory: 256Mi
             limits:
-              cpu: "3"
               memory: 6Gi
           volumeMounts:
             - mountPath: /var/lib/docker
@@ -242,9 +242,8 @@ deployments:
           resources:
             requests:
               cpu: 10m
-              memory: 32Mi
+              memory: 48Mi
             limits:
-              cpu: 500m
               memory: 512Mi
           volumeMounts:
             - mountPath: /vault

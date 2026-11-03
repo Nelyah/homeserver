@@ -45,9 +45,11 @@ deployments:
           image: ghcr.io/advplyr/audiobookshelf:latest
           imagePullPolicy: Always
           volumeMounts:
-            - mountPath: /config
+            - &id001
+              mountPath: /config
               name: audiobookshelf-db
-            - mountPath: /metadata
+            - &id002
+              mountPath: /metadata
               name: audiobookshelf-metadata
             - mountPath: /audiobooks
               name: audiobookshelf-library
@@ -55,5 +57,57 @@ deployments:
             - containerPort: 80
               name: http
 
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 20m
+              memory: 144Mi
+            limits:
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            failureThreshold: 60
+            periodSeconds: 3
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        - name: data-ownership
+          image: busybox:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -ec
+            - chown -R 1000:1000 /config /metadata
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            capabilities:
+              add:
+                - CHOWN  # chown app data to the app UID
+                - DAC_OVERRIDE  # enter directories owned by other UIDs
+                - FOWNER  # chmod files it does not own
+            readOnlyRootFilesystem: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - *id001
+            - *id002
 secrets:
   enabled: false

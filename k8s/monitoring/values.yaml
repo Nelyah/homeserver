@@ -88,8 +88,8 @@ app:
                   path: grafana.ini
         containers:
           - name: grafana
-            image: grafana/grafana-oss:latest@sha256:5dad0df181cb644a14e13617b913b261a54f7d4fd4510721dba420929f35bea2
-            imagePullPolicy: IfNotPresent
+            image: grafana/grafana-oss:latest
+            imagePullPolicy: Always
             env:
               - name: TZ
                 value: Europe/Stockholm
@@ -109,26 +109,17 @@ app:
                 name: http
             resources:
               limits:
-                cpu: '1'
-                ephemeral-storage: 512Mi
-                memory: 768Mi
+                memory: 1536Mi
               requests:
                 cpu: 25m
-                ephemeral-storage: 64Mi
-                memory: 256Mi
+                memory: 672Mi
             securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
               runAsGroup: 0
               runAsNonRoot: true
               runAsUser: 472
         securityContext:
           fsGroup: 0
           fsGroupChangePolicy: OnRootMismatch
-          seccompProfile:
-            type: RuntimeDefault
     - name: loki
       replicas: 1
       spec:
@@ -144,8 +135,8 @@ app:
               claimName: loki-data
         containers:
           - name: loki
-            image: grafana/loki:latest@sha256:1107dd5274e0ada47e42472b7a7e71f3b2a2fe878878108f3e2f9e51528f0193
-            imagePullPolicy: IfNotPresent
+            image: grafana/loki:latest
+            imagePullPolicy: Always
             args:
               - -config.file=/etc/loki/loki_config.yml
             volumeMounts:
@@ -160,26 +151,17 @@ app:
                 name: http
             resources:
               limits:
-                cpu: '1'
-                ephemeral-storage: 2Gi
                 memory: 768Mi
               requests:
                 cpu: 25m
-                ephemeral-storage: 64Mi
-                memory: 192Mi
+                memory: 256Mi
             securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
               runAsGroup: 10001
               runAsNonRoot: true
               runAsUser: 10001
         securityContext:
           fsGroup: 10001
           fsGroupChangePolicy: OnRootMismatch
-          seccompProfile:
-            type: RuntimeDefault
     - name: alloy
       replicas: 1
       spec:
@@ -203,18 +185,11 @@ app:
               periodSeconds: 10
             resources:
               limits:
-                cpu: 500m
-                ephemeral-storage: 256Mi
-                memory: 384Mi
+                memory: 768Mi
               requests:
                 cpu: 25m
-                ephemeral-storage: 64Mi
-                memory: 128Mi
+                memory: 384Mi
             securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
               readOnlyRootFilesystem: true
               # Pod log collection needs to traverse the host's kubelet log
               # directories, which are root-owned and mode 0750. A non-root
@@ -236,9 +211,6 @@ app:
               - name: host-machine-id
                 mountPath: /etc/machine-id
                 readOnly: true
-        securityContext:
-          seccompProfile:
-            type: RuntimeDefault
         volumes:
           - configMap:
               name: alloy-config
@@ -267,8 +239,8 @@ app:
               claimName: influxdb-data
         containers:
           - name: influxdb
-            image: influxdb:latest@sha256:05d6fb735bc22449c401094d42846123a24e3325d3a6e092242a45bfd68fff21
-            imagePullPolicy: IfNotPresent
+            image: influxdb:latest
+            imagePullPolicy: Always
             envFrom:
               - secretRef:
                   name: monitoring
@@ -297,13 +269,10 @@ app:
               timeoutSeconds: 2
             resources:
               limits:
-                cpu: '1'
-                ephemeral-storage: 1Gi
-                memory: 1024Mi
+                memory: 1Gi
               requests:
                 cpu: 50m
-                ephemeral-storage: 64Mi
-                memory: 384Mi
+                memory: 528Mi
             # This image supports initialization directly as the database user.
             # Existing/restored data must be writable by UID 1000. The current
             # PVC is already owned by that UID; fresh local-path volumes are
@@ -312,13 +281,6 @@ app:
               runAsNonRoot: true
               runAsUser: 1000
               runAsGroup: 1000
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-        securityContext:
-          seccompProfile:
-            type: RuntimeDefault
     - name: prometheus
       replicas: 1
       spec:
@@ -345,8 +307,8 @@ app:
                   path: prometheus.yml
         containers:
           - name: prometheus
-            image: prom/prometheus:latest@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
-            imagePullPolicy: IfNotPresent
+            image: prom/prometheus:latest
+            imagePullPolicy: Always
             args:
               - --config.file=/etc/prometheus/prometheus.yml
               - --storage.tsdb.retention.size=8GB
@@ -366,18 +328,11 @@ app:
                 name: http
             resources:
               limits:
-                cpu: '1'
-                ephemeral-storage: 512Mi
                 memory: 768Mi
               requests:
                 cpu: 50m
-                ephemeral-storage: 64Mi
-                memory: 256Mi
+                memory: 320Mi
             securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
               runAsGroup: 65534
               runAsNonRoot: true
               runAsUser: 65534
@@ -385,8 +340,6 @@ app:
         securityContext:
           fsGroup: 65534
           fsGroupChangePolicy: OnRootMismatch
-          seccompProfile:
-            type: RuntimeDefault
         serviceAccountName: prometheus-kubelet-metrics
     - name: node-exporter
       replicas: 1
@@ -404,8 +357,8 @@ app:
               type: Socket
         containers:
           - name: node-exporter
-            image: quay.io/prometheus/node-exporter:latest@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
-            imagePullPolicy: IfNotPresent
+            image: quay.io/prometheus/node-exporter:latest
+            imagePullPolicy: Always
             args:
               - --path.rootfs=/host
               - --path.procfs=/host/proc
@@ -414,11 +367,7 @@ app:
               - --collector.systemd
               - --no-collector.thermal_zone
             securityContext:
-              allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
               runAsGroup: 65534
               runAsNonRoot: true
               runAsUser: 65534
@@ -434,16 +383,10 @@ app:
                 name: metrics
             resources:
               limits:
-                cpu: 500m
-                ephemeral-storage: 64Mi
                 memory: 128Mi
               requests:
                 cpu: 20m
-                ephemeral-storage: 16Mi
-                memory: 32Mi
-        securityContext:
-          seccompProfile:
-            type: RuntimeDefault
+                memory: 48Mi
 kubeletMetrics:
   address: 192.168.1.214:10250
   nodeName: home-stockholm

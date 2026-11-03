@@ -91,6 +91,19 @@ app:
               periodSeconds: 10
               timeoutSeconds: 5
 
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 70
+              runAsGroup: 70
+            resources:
+              requests:
+                cpu: 50m
+                memory: 272Mi
+              limits:
+                memory: 1Gi
+        securityContext:
+          fsGroup: 70
+          fsGroupChangePolicy: OnRootMismatch
     - name: synapse
       replicas: 1
       spec:
@@ -102,7 +115,8 @@ app:
             configMap:
               name: synapse-config
           - name: synapse-runtime
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: 1Gi
         initContainers:
           - name: synapse-volume-permissions
             image: busybox:latest
@@ -114,6 +128,18 @@ app:
             volumeMounts:
               - mountPath: /data
                 name: synapse-data
+            securityContext:
+              capabilities:
+                add:
+                  - CHOWN  # chown app data to the app UID
+                  - DAC_OVERRIDE  # enter directories owned by other UIDs
+                  - FOWNER  # chmod files it does not own
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
           - name: synapse-runtime-config
             image: alpine:3.20
             imagePullPolicy: Always
@@ -162,6 +188,18 @@ app:
                 readOnly: true
               - mountPath: /runtime
                 name: synapse-runtime
+            securityContext:
+              capabilities:
+                add:
+                  - CHOWN  # chown app data to the app UID
+                  - DAC_OVERRIDE  # enter directories owned by other UIDs
+                  - FOWNER  # chmod files it does not own
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
         containers:
           - name: synapse
             image: matrixdotorg/synapse:latest
@@ -206,6 +244,19 @@ app:
               periodSeconds: 15
               timeoutSeconds: 5
 
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 991
+              runAsGroup: 991
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 768Mi
+        securityContext:
+          fsGroup: 991
+          fsGroupChangePolicy: OnRootMismatch
     - name: mautrix-signal
       replicas: 1
       spec:
@@ -225,7 +276,8 @@ app:
             configMap:
               name: synapse-config
           - name: signal-runtime
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: 1Gi
         initContainers:
           - name: render-config
             image: alpine:3.20
@@ -275,6 +327,12 @@ app:
                 readOnly: true
               - mountPath: /runtime
                 name: signal-runtime
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
           - name: init-db
             image: postgres:16-alpine
             imagePullPolicy: Always
@@ -302,6 +360,16 @@ app:
               - mountPath: /config
                 name: synapse-config
                 readOnly: true
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 70
+              runAsGroup: 70
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
         containers:
           - name: mautrix-signal
             image: dock.mau.dev/mautrix/signal:latest
@@ -324,6 +392,20 @@ app:
               periodSeconds: 15
               timeoutSeconds: 5
 
+            securityContext:
+              capabilities:
+                add:
+                  - CHOWN  # chown app data to the app UID
+                  - DAC_OVERRIDE  # enter directories owned by other UIDs
+                  - FOWNER  # chmod files it does not own
+                  - SETUID  # entrypoint drops to the service user
+                  - SETGID  # entrypoint drops to the service group
+            resources:
+              requests:
+                cpu: 20m
+                memory: 112Mi
+              limits:
+                memory: 256Mi
     - name: mautrix-whatsapp
       replicas: 1
       spec:
@@ -343,7 +425,8 @@ app:
             configMap:
               name: synapse-config
           - name: whatsapp-runtime
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: 1Gi
         initContainers:
           - name: render-config
             image: alpine:3.20
@@ -388,6 +471,12 @@ app:
                 readOnly: true
               - mountPath: /runtime
                 name: whatsapp-runtime
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
           - name: init-db
             image: postgres:16-alpine
             imagePullPolicy: Always
@@ -415,6 +504,16 @@ app:
               - mountPath: /config
                 name: synapse-config
                 readOnly: true
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 70
+              runAsGroup: 70
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
         containers:
           - name: mautrix-whatsapp
             image: dock.mau.dev/mautrix/whatsapp:latest
@@ -436,3 +535,17 @@ app:
               initialDelaySeconds: 30
               periodSeconds: 15
               timeoutSeconds: 5
+            securityContext:
+              capabilities:
+                add:
+                  - CHOWN  # chown app data to the app UID
+                  - DAC_OVERRIDE  # enter directories owned by other UIDs
+                  - FOWNER  # chmod files it does not own
+                  - SETUID  # entrypoint drops to the service user
+                  - SETGID  # entrypoint drops to the service group
+            resources:
+              requests:
+                cpu: 20m
+                memory: 64Mi
+              limits:
+                memory: 256Mi

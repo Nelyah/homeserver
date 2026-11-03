@@ -1,6 +1,7 @@
 {{- $namespace := required "name is required" (default .Values.name .Values.namespace) -}}
 {{- range $deployment := .Values.deployments }}
-{{- $podSpec := default dict $deployment.spec }}
+{{- $podSpec := deepCopy (default dict $deployment.spec) }}
+{{- include "app.securityDefaults" (dict "podSpec" $podSpec "enabled" $.Values.securityDefaults) }}
 ---
 kind: Deployment
 apiVersion: apps/v1

@@ -41,3 +41,8 @@ persistentVolumeClaims: []
 # labels: optional Deployment metadata labels. Set homeserver.nelyah.eu/image-refresh: "false" to opt out of image refresh.
 # spec: Kubernetes PodSpec. automountServiceAccountToken defaults to false unless explicitly set here.
 deployments: []
+
+# Default pod seccompProfile RuntimeDefault, and for every non-privileged container
+# allowPrivilegeEscalation: false and capabilities.drop: [ALL], applied to deployments
+# and cronJobs. Values set in a PodSpec override these.
+securityDefaults: true

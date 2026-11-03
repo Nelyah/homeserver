@@ -64,13 +64,21 @@ deployments:
           securityContext:
             capabilities:
               add:
-                - NET_ADMIN
-                - NET_RAW
+                - CHOWN  # s6 init fixes /config ownership
+                - DAC_OVERRIDE  # root init reads files owned by other UIDs
+                - FOWNER  # s6 init sets modes on files it does not own
+                - SETUID  # entrypoint drops to the service user
+                - SETGID  # entrypoint drops to the service group
+                - NET_ADMIN  # Bluetooth adapter control
+                - NET_RAW  # DHCP discovery and Bluetooth raw sockets
           resources:
             requests:
               nelyah.eu/zigbee: 1
+              cpu: 150m
+              memory: 768Mi
             limits:
               nelyah.eu/zigbee: 1
+              memory: 1536Mi
           volumeMounts:
             - mountPath: /config
               name: homeassistant-config
@@ -83,8 +91,6 @@ deployments:
 
   - name: matter-server
     replicas: 1
-    podAnnotations:
-      container.apparmor.security.beta.kubernetes.io/matter-server: unconfined
     spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
@@ -109,6 +115,16 @@ deployments:
             - containerPort: 5580
               name: matter
 
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 25m
+              memory: 272Mi
+            limits:
+              memory: 768Mi
   - name: otbr
     replicas: 1
     spec:
@@ -142,21 +158,17 @@ deployments:
             - name: OT_REST_LISTEN_PORT
               value: "8081"
           securityContext:
-            allowPrivilegeEscalation: false
             capabilities:
               add:
-                - NET_ADMIN
-                - NET_RAW
-              drop:
-                - ALL
+                - NET_ADMIN  # manage the wpan interface, routes and ip6tables
+                - NET_RAW  # raw ICMPv6 sockets for router advertisements
             privileged: false
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 32Mi
               nelyah.eu/thread: 1
             limits:
-              cpu: 500m
               memory: 256Mi
               nelyah.eu/thread: 1
           volumeMounts:

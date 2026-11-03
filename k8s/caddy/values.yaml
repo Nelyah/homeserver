@@ -1,5 +1,7 @@
 app:
   name: caddy
+  # Not hardened yet: see HARDENING.md.
+  securityDefaults: false
   namespace: caddy
 
   secrets:
@@ -55,7 +57,7 @@ app:
               allowPrivilegeEscalation: false
               capabilities:
                 add:
-                  - NET_BIND_SERVICE
+                  - NET_BIND_SERVICE  # bind ports 80 and 443
             volumeMounts:
               - mountPath: /etc/caddy/Caddyfile
                 name: caddy-config

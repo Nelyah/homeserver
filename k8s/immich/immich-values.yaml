@@ -86,6 +86,16 @@ deployments:
             - containerPort: 2283
               name: http
 
+          securityContext:
+            capabilities:
+              add:
+                - DAC_OVERRIDE  # photo library has mixed ownership
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1152Mi
+            limits:
+              memory: 3Gi
   - name: immich-machine-learning
     replicas: 1
     spec:
@@ -102,12 +112,64 @@ deployments:
             - secretRef:
                 name: immich
           volumeMounts:
-            - mountPath: /cache
+            - &id001
+              mountPath: /cache
               name: immich-model-cache
           ports:
             - containerPort: 3003
               name: http
 
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 272Mi
+            limits:
+              memory: 2Gi
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            failureThreshold: 60
+            periodSeconds: 3
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        - name: data-ownership
+          image: busybox:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -ec
+            - chown -R 1000:1000 /cache
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            capabilities:
+              add:
+                - CHOWN  # chown app data to the app UID
+                - DAC_OVERRIDE  # enter directories owned by other UIDs
+                - FOWNER  # chmod files it does not own
+            readOnlyRootFilesystem: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - *id001
   - name: redis
     replicas: 1
     spec:
@@ -120,6 +182,19 @@ deployments:
             - containerPort: 6379
               name: redis
 
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
   - name: database
     replicas: 1
     spec:
@@ -150,3 +225,16 @@ deployments:
           ports:
             - containerPort: 5432
               name: postgres
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+          resources:
+            requests:
+              cpu: 50m
+              memory: 304Mi
+            limits:
+              memory: 1Gi
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch

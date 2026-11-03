@@ -141,6 +141,16 @@ deployments:
 
   # Prowlarr
   # Indexer manager: one place to configure indexers; syncs them to Sonarr/Radarr.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 150m
+              memory: 592Mi
+            limits:
+              memory: 2Gi
   - name: prowlarr
     replicas: 1
     spec:
@@ -149,22 +159,23 @@ deployments:
         runAsGroup: 1000
         runAsNonRoot: true
         fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
       volumes:
         - name: prowlarr-config
           persistentVolumeClaim:
             claimName: prowlarr-config
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 1Gi
       containers:
         - name: prowlarr
           image: ghcr.io/home-operations/prowlarr:rolling
           imagePullPolicy: Always
           securityContext:
-            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
           env:
             - name: TZ
               value: Europe/Stockholm
@@ -181,6 +192,12 @@ deployments:
             - containerPort: 9696
               name: http
 
+          resources:
+            requests:
+              cpu: 20m
+              memory: 240Mi
+            limits:
+              memory: 512Mi
   - name: sonarr
     replicas: 1
     spec:
@@ -198,17 +215,17 @@ deployments:
           persistentVolumeClaim:
             claimName: media
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 1Gi
       containers:
         - name: sonarr
           image: ghcr.io/home-operations/sonarr:rolling
           imagePullPolicy: Always
           securityContext:
-            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
           env:
             - name: TZ
               value: Europe/Stockholm
@@ -228,6 +245,12 @@ deployments:
             - containerPort: 8989
               name: http
 
+          resources:
+            requests:
+              cpu: 25m
+              memory: 304Mi
+            limits:
+              memory: 768Mi
   - name: radarr
     replicas: 1
     spec:
@@ -245,17 +268,17 @@ deployments:
           persistentVolumeClaim:
             claimName: media
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 1Gi
       containers:
         - name: radarr
           image: ghcr.io/home-operations/radarr:rolling
           imagePullPolicy: Always
           securityContext:
-            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
           env:
             - name: TZ
               value: Europe/Stockholm
@@ -276,6 +299,12 @@ deployments:
               name: http
 
   # Bazarr
+          resources:
+            requests:
+              cpu: 25m
+              memory: 832Mi
+            limits:
+              memory: 1536Mi
   - name: bazarr
     replicas: 1
     spec:
@@ -293,17 +322,17 @@ deployments:
           persistentVolumeClaim:
             claimName: media
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 1Gi
       containers:
         - name: bazarr
           image: ghcr.io/home-operations/bazarr:rolling
           imagePullPolicy: Always
           securityContext:
-            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
           env:
             - name: TZ
               value: Europe/Stockholm
@@ -320,6 +349,12 @@ deployments:
               name: http
 
   # qBittorrent shares gluetun's network namespace, forcing traffic through the VPN.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 848Mi
+            limits:
+              memory: 1536Mi
   - name: qbittorrent
     replicas: 1
     spec:
@@ -339,7 +374,8 @@ deployments:
           persistentVolumeClaim:
             claimName: media
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 1Gi
         - name: dev-net-tun
           hostPath:
             path: /dev/net/tun
@@ -351,11 +387,9 @@ deployments:
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 0
-            allowPrivilegeEscalation: false
-            # Required to create and manage the VPN interface.
             capabilities:
               add:
-                - NET_ADMIN
+                - NET_ADMIN  # create the VPN tun interface and firewall rules
           env:
             - name: VPN_SERVICE_PROVIDER
               value: protonvpn
@@ -415,6 +449,12 @@ deployments:
                   - |
                     for i in $(seq 1 60); do ip link show tun0 >/dev/null 2>&1 && break; sleep 1; done
                     ip link set tun0 mtu 1320 || true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
         - name: qbittorrent
           image: ghcr.io/home-operations/qbittorrent:rolling
           imagePullPolicy: Always
@@ -422,11 +462,7 @@ deployments:
             runAsUser: 1000
             runAsGroup: 1000
             runAsNonRoot: true
-            allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
           env:
             - name: TZ
               value: Europe/Stockholm
@@ -447,6 +483,12 @@ deployments:
               name: http
 
   # Jellyseerr
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
   - name: jellyseerr
     replicas: 1
     spec:
@@ -455,19 +497,19 @@ deployments:
         runAsGroup: 1000
         runAsNonRoot: true
         fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
       volumes:
         - name: jellyseerr-config
           persistentVolumeClaim:
             claimName: jellyseerr-config
       containers:
         - name: jellyseerr
-          image: ghcr.io/fallenbagel/jellyseerr:latest
+          image: ghcr.io/seerr-team/seerr:latest
           imagePullPolicy: Always
           securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
           env:
             - name: TZ
               value: Europe/Stockholm
@@ -477,3 +519,9 @@ deployments:
           ports:
             - containerPort: 5055
               name: http
+          resources:
+            requests:
+              cpu: 20m
+              memory: 368Mi
+            limits:
+              memory: 768Mi

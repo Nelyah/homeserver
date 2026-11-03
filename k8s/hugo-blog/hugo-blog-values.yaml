@@ -1,4 +1,6 @@
 name: hugo-blog
+# Not hardened yet: see HARDENING.md.
+securityDefaults: false
 
 secrets:
   vaultPath: hugo_blog
