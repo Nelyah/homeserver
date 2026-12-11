@@ -16,6 +16,10 @@ secrets:
   # Vault KV mount that contains vaultPath.
   mount: homeserver_secrets
 
+  # Vault KV paths inside the mount that pods running as the <name>-vault-auth
+  # ServiceAccount may create, read and update themselves (not synced to a Secret).
+  writablePaths: []
+
 # name: service name
 # namespace (defaults to name)
 # spec: Kubernetes ServiceSpec
@@ -42,6 +46,10 @@ persistentVolumeClaims: []
 
 # name
 # replicas: int
+# strategy: optional Kubernetes DeploymentStrategy, defaults to Recreate. Only use
+#   RollingUpdate (maxSurge: 1, maxUnavailable: 0) when two pods can safely share the
+#   volumes and ports, and give the container a readinessProbe so the old pod is only
+#   removed once the new one serves.
 # labels: optional Deployment metadata labels. Set homeserver.nelyah.eu/image-refresh: "false" to opt out of image refresh.
 # spec: Kubernetes PodSpec. automountServiceAccountToken defaults to false unless explicitly set here.
 deployments: []

@@ -15,7 +15,7 @@ metadata:
 spec:
   replicas: {{ default 1 $deployment.replicas }}
   strategy:
-    type: Recreate
+{{- toYaml (default (dict "type" "Recreate") $deployment.strategy) | nindent 4 }}
   selector:
     matchLabels:
       app: {{ $deployment.name }}

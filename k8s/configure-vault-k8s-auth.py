@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 POLICY_PREFIX = "homeserver-"
+WRITABLE_PATHS_ANNOTATION = "homeserver.nelyah.eu/vault-writable-paths"
 ROLE_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 MOUNT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 PATH_RE = re.compile(r"^[A-Za-z0-9_.@/-]+$")
@@ -40,6 +41,7 @@ class Role:
     namespace: str
     service_account: str
     secrets: tuple[SecretPath, ...]
+    writable: tuple[SecretPath, ...] = ()
 
     @property
     def policy(self) -> str:
@@ -311,8 +313,26 @@ def required_string(doc: dict[str, object], dotted: str, kind: str) -> str:
     return value
 
 
+def writable_paths(doc: dict[str, object]) -> tuple[SecretPath, ...]:
+    annotations = nested(doc, "metadata.annotations")
+    value = annotations.get(WRITABLE_PATHS_ANNOTATION) if isinstance(annotations, dict) else None
+    if value is None:
+        return ()
+    if not isinstance(value, str):
+        die(f"VaultAuth annotation {WRITABLE_PATHS_ANNOTATION} must be a string")
+
+    paths: set[SecretPath] = set()
+    for entry in value.split(","):
+        mount, _, path_value = entry.strip().partition("/")
+        if not MOUNT_RE.fullmatch(mount) or not PATH_RE.fullmatch(path_value):
+            die(f"Vault writable path must be <mount>/<path>: {entry!r}")
+        paths.add(SecretPath(mount, path_value))
+    return tuple(sorted(paths))
+
+
 def discover(path: Path, env: dict[str, str]) -> list[Role]:
     auths: dict[tuple[str, str], tuple[str, str]] = {}
+    writable_by_auth: dict[tuple[str, str], tuple[SecretPath, ...]] = {}
     roles_seen: dict[str, str] = {}
     pending_secrets: list[tuple[tuple[str, str], SecretPath]] = []
 
@@ -332,6 +352,7 @@ def discover(path: Path, env: dict[str, str]) -> list[Role]:
                 die(f"duplicate Vault Kubernetes auth role rendered: {role}")
 
             auths[(ns, name)] = (role, service_account)
+            writable_by_auth[(ns, name)] = writable_paths(doc)
             roles_seen[role] = f"{ns}/{name}"
 
         elif kind == "VaultStaticSecret":
@@ -354,7 +375,7 @@ def discover(path: Path, env: dict[str, str]) -> list[Role]:
         secrets_by_auth[auth_key].add(secret)
 
     roles = [
-        Role(role, ns, service_account, tuple(sorted(secrets_by_auth[key])))
+        Role(role, ns, service_account, tuple(sorted(secrets_by_auth[key])), writable_by_auth[key])
         for key, (role, service_account) in auths.items()
         for ns, _name in [key]
         if secrets_by_auth.get(key)
@@ -369,7 +390,10 @@ def discover(path: Path, env: dict[str, str]) -> list[Role]:
 def print_plan(roles: list[Role]) -> None:
     print(f"Discovered {len(roles)} Vault auth role(s).")
     for role in roles:
-        paths = ", ".join(f"{secret.mount}/{secret.path}" for secret in role.secrets)
+        paths = ", ".join(
+            [f"{secret.mount}/{secret.path}" for secret in role.secrets]
+            + [f"{secret.mount}/{secret.path} (writable)" for secret in role.writable]
+        )
         print(f"- {role.name} ({role.namespace}/{role.service_account}): {paths}")
 
 
@@ -383,6 +407,11 @@ def policy_hcl(role: Role) -> str:
         '  capabilities = ["read"]\n'
         "}\n\n"
         for secret in role.secrets
+    ) + "".join(
+        f'path "{secret.mount}/data/{secret.path}" {{\n'
+        '  capabilities = ["create", "read", "update"]\n'
+        "}\n\n"
+        for secret in role.writable
     )
 
 
@@ -431,7 +460,7 @@ def sync_vault(
     )
 
     mounts = vault.data("GET", "sys/mounts")
-    for mount in sorted({secret.mount for role in roles for secret in role.secrets}):
+    for mount in sorted({secret.mount for role in roles for secret in role.secrets + role.writable}):
         if f"{mount}/" not in mounts:
             vault.request(
                 "POST",
