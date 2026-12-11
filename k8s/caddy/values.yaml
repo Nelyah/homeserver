@@ -47,10 +47,17 @@ app:
             hostPath:
               path: /var/lib/geoip/GeoLite2-Country.mmdb
               type: File
+          # Created by nix/hosts/home-stockholm/caddy-fail2ban.nix (owned by 1001); read by fail2ban.
+          - name: fail2ban-log
+            hostPath:
+              path: /var/log/caddy
+              type: Directory
         containers:
           - name: caddy
             image: homeserver/caddy:latest
             imagePullPolicy: IfNotPresent
+            # --watch reloads the Caddyfile when the ConfigMap changes.
+            args: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile", "--watch"]
             securityContext:
               runAsUser: 1001
               runAsGroup: 1001
@@ -59,15 +66,17 @@ app:
                 add:
                   - NET_BIND_SERVICE  # bind ports 80 and 443
             volumeMounts:
-              - mountPath: /etc/caddy/Caddyfile
+              # Directory mount, not subPath: subPath mounts never receive ConfigMap updates.
+              - mountPath: /etc/caddy
                 name: caddy-config
-                subPath: Caddyfile
                 readOnly: true
               - mountPath: /data
                 name: caddy-data
               - mountPath: /data/GeoLite2-Country.mmdb
                 name: geoip-country-db
                 readOnly: true
+              - mountPath: /var/log/caddy
+                name: fail2ban-log
             ports:
               - containerPort: 80
                 name: http

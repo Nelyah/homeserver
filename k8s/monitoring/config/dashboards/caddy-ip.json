@@ -1,0 +1,518 @@
+{
+  "uid": "caddy-ip",
+  "title": "Caddy IP",
+  "tags": [
+    "caddy",
+    "security"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 3,
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "ip",
+        "label": "Client IP",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "name": "vhost",
+        "label": "Service (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Caddy access",
+      "type": "link",
+      "url": "/d/caddy-access/caddy-access",
+      "keepTime": true,
+      "includeVars": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "legendFormat": null
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Errors (4xx/5xx)",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | status >= 400 [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "legendFormat": null
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Blocked (403/429)",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | status = 403 or status = 429 [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "legendFormat": null
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Country",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (country_name) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | country_name != \"\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "legendFormat": "{{country_name}}"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Requests over time by status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Services hit",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` | status >= 400 [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 8,
+        "h": 12
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "vhost": "Service",
+              "Value #A": "Requests",
+              "Value #B": "4xx/5xx"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Service"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Only ${__value.raw} for this IP",
+                    "url": "/d/caddy-ip/caddy-ip?${ip:queryparam}&var-vhost=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "title": "Requested paths",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "topk(100, sum by (vhost, method, uri, status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` [$__range])))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 12,
+        "w": 16,
+        "h": 12
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value": "Requests",
+              "country_name": "Country",
+              "ua": "User agent"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "User agents",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (ua) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value": "Requests",
+              "country_name": "Country",
+              "ua": "User agent"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Raw requests",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "{namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\"",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 14
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "prettifyLogMessage": true
+      }
+    }
+  ],
+  "annotations": {
+    "list": []
+  }
+}

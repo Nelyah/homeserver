@@ -48,6 +48,23 @@ loki.source.file "pods" {
 
 loki.process "pods" {
   stage.cri {}
+
+  // Caddy access logs: attach the client's country as structured metadata (not a label, to keep stream count low).
+  stage.match {
+    selector = "{namespace=\"caddy\"} |= \"http.log.access\""
+    stage.json {
+      expressions = {client_ip = "request.client_ip"}
+    }
+    stage.geoip {
+      db      = "/etc/geoip/GeoLite2-Country.mmdb"
+      db_type = "country"
+      source  = "client_ip"
+    }
+    stage.structured_metadata {
+      values = {country = "geoip_country_code", country_name = "geoip_country_name"}
+    }
+  }
+
   forward_to = [loki.write.homeserver.receiver]
 }
 

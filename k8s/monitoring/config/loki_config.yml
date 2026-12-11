@@ -34,6 +34,9 @@ limits_config:
   ingestion_rate_mb: 4
   ingestion_burst_size_mb: 8
   retention_period: 720h
+  # Default 500 is applied before topk(), so per-URI/per-IP dashboard tables over
+  # long ranges hit it (~6k distinct external 404 paths per week). Single node: cheap.
+  max_query_series: 50000
 
   # This is required otherwise it will refuse any sample given that is too old.
   # In my case, the samples coming from promtail and being read from docker, they

@@ -7,6 +7,7 @@
     ./kubernetes.nix
     ./storage.nix
     ./networking.nix
+    ./caddy-fail2ban.nix
     ./docker
     ./vault-agent.nix
     ./vault-unseal.nix

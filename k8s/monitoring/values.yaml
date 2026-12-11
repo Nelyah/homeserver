@@ -86,6 +86,12 @@ app:
               items:
                 - key: grafana.ini
                   path: grafana.ini
+          - name: grafana-dashboards
+            configMap:
+              name: grafana-dashboards
+          - name: grafana-maps
+            configMap:
+              name: grafana-maps
         containers:
           - name: grafana
             image: grafana/grafana-oss:latest
@@ -103,6 +109,19 @@ app:
               - mountPath: /etc/grafana/grafana.ini
                 name: grafana-config
                 subPath: grafana.ini
+                readOnly: true
+              - mountPath: /etc/grafana/provisioning/dashboards/repo.yaml
+                name: grafana-dashboards
+                subPath: grafana-dashboards.yaml
+                readOnly: true
+              # Directory mount (not subPath) so dashboard edits sync without a restart.
+              - mountPath: /etc/grafana/dashboards
+                name: grafana-dashboards
+                readOnly: true
+              # Grafana's countries.geojson is keyed by ISO3; GeoIP gives ISO2.
+              - mountPath: /usr/share/grafana/public/maps/countries-iso2.geojson
+                name: grafana-maps
+                subPath: countries-iso2.geojson
                 readOnly: true
             ports:
               - containerPort: 3000
@@ -211,6 +230,9 @@ app:
               - name: host-machine-id
                 mountPath: /etc/machine-id
                 readOnly: true
+              - name: geoip-country-db
+                mountPath: /etc/geoip/GeoLite2-Country.mmdb
+                readOnly: true
         volumes:
           - configMap:
               name: alloy-config
@@ -229,6 +251,10 @@ app:
           - name: host-machine-id
             hostPath:
               path: /etc/machine-id
+              type: File
+          - name: geoip-country-db
+            hostPath:
+              path: /var/lib/geoip/GeoLite2-Country.mmdb
               type: File
     - name: influxdb
       replicas: 1

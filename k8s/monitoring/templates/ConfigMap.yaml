@@ -35,3 +35,25 @@ metadata:
 data:
   prometheus.yml: |-
 {{ tpl (.Files.Get "config/prometheus.yml") . | nindent 4 }}
+---
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: grafana-dashboards
+  namespace: {{ $namespace }}
+data:
+  grafana-dashboards.yaml: |-
+{{ .Files.Get "config/grafana-dashboards.yaml" | nindent 4 }}
+{{- range $path, $_ := .Files.Glob "config/dashboards/*.json" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | nindent 4 }}
+{{- end }}
+---
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: grafana-maps
+  namespace: {{ $namespace }}
+data:
+  countries-iso2.geojson: |-
+{{ .Files.Get "config/maps/countries-iso2.geojson" | nindent 4 }}

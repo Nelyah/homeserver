@@ -4,6 +4,22 @@
 	}
 }
 
+(access_log) {
+	log {
+		output stdout
+		format json
+	}
+	# Host copy at a stable path for fail2ban; pod log paths change on every restart.
+	# See nix/hosts/home-stockholm/caddy-fail2ban.nix.
+	log fail2ban {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 2
+		}
+		format json
+	}
+}
+
 (security_headers) {
 	header {
 		X-Robots-Tag "noindex, nofollow"
@@ -110,11 +126,22 @@
 }
 
 cloud.nelyah.eu {
+	import access_log
 	import security_headers
 	import geo_allow_eu_and_na
 
-	import rate_limit_path cloud_login1 /login* 1000 1m
-	import rate_limit_path cloud_login2 /index.php/login* 1000 1m
+	# Login flow v2 clients poll repeatedly while the user approves in the browser.
+	rate_limit {
+		zone cloud_login {
+			match {
+				path /login* /index.php/login*
+				not path */login/v2/poll
+			}
+			key {remote_host}
+			events 10
+			window 1m
+		}
+	}
 
 
 	request_body {
@@ -145,11 +172,13 @@ cloud.nelyah.eu {
 }
 
 chloe.dequeker.me, blog.nelyah.eu {
+	import access_log
 	import security_headers
 	reverse_proxy http://hugo-website.hugo-blog.svc.k8s.nelyah.eu
 }
 
 api.blog.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import sso_if_not_whitelist
@@ -157,27 +186,31 @@ api.blog.nelyah.eu {
 }
 
 influxdb.nelyah.eu {
+	import access_log
 	import security_headers
 	import sso_if_not_whitelist
 	reverse_proxy http://influxdb.monitoring.svc.k8s.nelyah.eu
 }
 
 music.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import geo_allow_eu_and_na
-	import rate_limit_path navidrome_login /auth/login 1000 1m
+	import rate_limit_path navidrome_login /auth/login 10 1m
 
 	reverse_proxy http://navidrome.navidrome.svc.k8s.nelyah.eu
 }
 
 prometheus.nelyah.eu {
+	import access_log
 	import security_headers
 	reverse_proxy http://prometheus.monitoring.svc.k8s.nelyah.eu
 	import sso_if_not_whitelist
 }
 
 grafana.nelyah.eu {
+	import access_log
 	import security_headers
 	import sso_if_not_whitelist
 
@@ -186,73 +219,86 @@ grafana.nelyah.eu {
 }
 
 jellyfin.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import geo_allow_europe
-	import rate_limit_path jellyfin_login_name /Users/AuthenticateByName 1000 1m
-	import rate_limit_path jellyfin_login_qc /Users/AuthenticateWithQuickConnect 1000 1m
-	import rate_limit_path jellyfin_quickconnect /QuickConnect/* 1000 1m
+	import rate_limit_path jellyfin_login_name /Users/AuthenticateByName 10 1m
+	import rate_limit_path jellyfin_login_qc /Users/AuthenticateWithQuickConnect 10 1m
+	import rate_limit_path jellyfin_quickconnect /QuickConnect/* 60 1m
 
 	reverse_proxy http://jellyfin.jellyfin.svc.k8s.nelyah.eu
 }
 
 # The *arr services are tailnet-only; Jellyfin remains public.
 prowlarr.nelyah.eu {
+	import access_log
 	import security_headers
 	import restrict_to_lan
 	reverse_proxy http://prowlarr.jellyfin.svc.k8s.nelyah.eu
 }
 
 sonarr.nelyah.eu {
+	import access_log
 	import security_headers
 	import restrict_to_lan
 	reverse_proxy http://sonarr.jellyfin.svc.k8s.nelyah.eu
 }
 
 radarr.nelyah.eu {
+	import access_log
 	import security_headers
 	import restrict_to_lan
 	reverse_proxy http://radarr.jellyfin.svc.k8s.nelyah.eu
 }
 
 bazarr.nelyah.eu {
+	import access_log
 	import security_headers
 	import restrict_to_lan
 	reverse_proxy http://bazarr.jellyfin.svc.k8s.nelyah.eu
 }
 
 qbittorrent.nelyah.eu {
+	import access_log
 	import security_headers
 	import restrict_to_lan
 	reverse_proxy http://qbittorrent.jellyfin.svc.k8s.nelyah.eu
 }
 
 jellyseerr.nelyah.eu {
+	import access_log
 	import security_headers
 	import restrict_to_lan
 	reverse_proxy http://jellyseerr.jellyfin.svc.k8s.nelyah.eu
 }
 
 photos.nelyah.eu, immich.nelyah.eu {
+	import access_log
 	import security_headers
+
+	import rate_limit_path immich_login /api/auth/login 10 1m
+
 	reverse_proxy http://immich-server.immich.svc.k8s.nelyah.eu
 }
 
 audiobookshelf.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import geo_allow_eu_and_na
-	import rate_limit_path abs_login /login 1000 1m
+	import rate_limit_path abs_login /login 10 1m
 
 
 	reverse_proxy http://audiobookshelf.audiobookshelf.svc.k8s.nelyah.eu
 }
 
 git.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import sso_if_not_whitelist
-	import rate_limit_path forgejo_login /user/login* 1000 1m
+	import rate_limit_path forgejo_login /user/login* 10 1m
 
 	request_body {
 		max_size 512MB
@@ -262,6 +308,7 @@ git.nelyah.eu {
 }
 
 pocketid.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import geo_allow_eu_and_na
@@ -271,23 +318,26 @@ pocketid.nelyah.eu {
 }
 
 tinyauth.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import geo_allow_eu_and_na
 	import rate_limit_site tinyauth_global 1000 1m
-	import rate_limit_path tinyauth_oauth_cb /api/oauth/callback/* 1000 1m
-	import rate_limit_path tinyauth_login_ui /login* 1000 1m
+	import rate_limit_path tinyauth_oauth_cb /api/oauth/callback/* 10 1m
+	import rate_limit_path tinyauth_login_ui /login* 10 1m
 
 	reverse_proxy http://tinyauth.pocketid.svc.k8s.nelyah.eu
 }
 
 vault.nelyah.eu {
+	import access_log
 	import security_headers
 	import sso_if_not_whitelist
 	reverse_proxy http://vault.vault.svc.k8s.nelyah.eu
 }
 
 atuin.nelyah.eu {
+	import access_log
 	import security_headers
 
 	import geo_allow_eu_and_na
@@ -297,17 +347,30 @@ atuin.nelyah.eu {
 }
 
 uptime-kuma.nelyah.eu {
+	import access_log
 	import security_headers
 	import sso_if_not_whitelist
 	reverse_proxy http://uptime-kuma.uptime-kuma.svc.k8s.nelyah.eu
 }
 
 homeassistant.nelyah.eu {
+	import access_log
 	import security_headers
+
+	import rate_limit_path ha_login_flow /auth/login_flow* 10 1m
+	import rate_limit_path ha_token /auth/token 10 1m
+
 	reverse_proxy http://homeassistant.homeassistant.svc.k8s.nelyah.eu
 }
 
 matrix.nelyah.eu {
+	import access_log
+	# Federation and client traffic are high-volume and expected; keep auth endpoints.
+	@matrix_noise {
+		path /_matrix/federation/* /_matrix/client/*
+		not path /_matrix/client/*/login* /_matrix/client/*/register* /_matrix/client/*/account/*
+	}
+	log_skip @matrix_noise
 	import security_headers
 	import geo_allow_eu_and_na
 	# import rate_limit_site synapse_global 1000 1m
@@ -321,6 +384,7 @@ matrix.nelyah.eu {
 }
 
 nelyah.eu {
+	import access_log
 	# Matrix federation delegation
 	header /.well-known/matrix/* Content-Type application/json
 	header /.well-known/matrix/* Access-Control-Allow-Origin *
@@ -329,6 +393,15 @@ nelyah.eu {
 
 	# Reject all other requests
 	respond * "Not Found" 404 {
+		close
+	}
+}
+
+# Log scanners hitting the bare IP or unknown hosts over HTTP.
+# Named sites above take precedence, so their HTTP->HTTPS redirects still apply.
+http:// {
+	import access_log
+	respond 404 {
 		close
 	}
 }

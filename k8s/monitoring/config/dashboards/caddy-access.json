@@ -1,0 +1,1105 @@
+{
+  "uid": "caddy-access",
+  "title": "Caddy access",
+  "tags": [
+    "caddy",
+    "security"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 5,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 14,
+      "title": "Gate bypass: external 2xx on LAN-only / SSO services (should be empty)",
+      "description": "Successful responses to non-LAN, non-Tailscale clients on services behind restrict_to_lan or sso_if_not_whitelist. Legitimate only if you logged in through SSO from outside Tailscale; otherwise the gate was bypassed. Ignores the Service/Country filters.",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost, client_ip, country, method, uri, status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"(prowlarr|sonarr|radarr|bazarr|qbittorrent|jellyseerr|api\\\\.blog|influxdb|prometheus|grafana|git|vault|uptime-kuma)\\\\.nelyah\\\\.eu(:443)?\" | status < 300 | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "vhost": "Service",
+              "client_ip": "IP",
+              "country": "Country",
+              "method": "Method",
+              "uri": "Path",
+              "status": "Status",
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "None",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Inspect ${__value.raw}",
+                    "url": "/d/caddy-ip/caddy-ip?var-ip=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "title": "All requests by status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "External requests by vhost",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{vhost}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "links": [
+            {
+              "title": "Filter on ${__field.labels.vhost}",
+              "url": "/d/caddy-access/caddy-access?var-vhost=${__field.labels.vhost}&${country:queryparam}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Requests by service",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", duration=\"duration\" | vhost=~\"$vhost\" | country=~\"$country\" [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", duration=\"duration\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", duration=\"duration\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | status >= 400 [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "count by (vhost) (sum by (vhost, client_ip) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", duration=\"duration\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") [$__range])))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "vhost": "Service",
+              "Value #A": "Requests",
+              "Value #B": "External",
+              "Value #C": "External 4xx/5xx",
+              "Value #D": "External IPs"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Service"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter on ${__value.raw}",
+                    "url": "/d/caddy-access/caddy-access?var-vhost=${__value.raw}&${country:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "title": "Top external paths",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "topk(50, sum by (vhost, method, uri, status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", duration=\"duration\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") [$__range])))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "vhost": "Service",
+              "Value #A": "Requests",
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Service"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter on ${__value.raw}",
+                    "url": "/d/caddy-access/caddy-access?var-vhost=${__value.raw}&${country:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "title": "p95 latency by service",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "quantile_over_time(0.95, {namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", duration=\"duration\" | vhost=~\"$vhost\" | country=~\"$country\" | unwrap duration [$__auto]) by (vhost)",
+          "queryType": "range",
+          "legendFormat": "{{vhost}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "links": [
+            {
+              "title": "Filter on ${__field.labels.vhost}",
+              "url": "/d/caddy-access/caddy-access?var-vhost=${__field.labels.vhost}&${country:queryparam}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "External 4xx/5xx by vhost",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | status >= 400 [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{vhost}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "links": [
+            {
+              "title": "Filter on ${__field.labels.vhost}",
+              "url": "/d/caddy-access/caddy-access?var-vhost=${__field.labels.vhost}&${country:queryparam}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "External blocked (403/429) by vhost",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | status = 403 or status = 429 [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{vhost}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "links": [
+            {
+              "title": "Filter on ${__field.labels.vhost}",
+              "url": "/d/caddy-access/caddy-access?var-vhost=${__field.labels.vhost}&${country:queryparam}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "External requests by country",
+      "type": "geomap",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 16,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "sum by (country, country_name) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | country != \"\" [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value": "Requests",
+              "country_name": "Country",
+              "country": "Code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-YlRd"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "zero",
+          "lat": 30,
+          "lon": 10,
+          "zoom": 1.5
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true,
+          "showAttribution": true
+        },
+        "basemap": {
+          "type": "carto",
+          "name": "Basemap",
+          "config": {
+            "theme": "auto",
+            "showLabels": false
+          }
+        },
+        "layers": [
+          {
+            "type": "dynamic-geojson",
+            "name": "Requests",
+            "tooltip": true,
+            "config": {
+              "src": "public/maps/countries-iso2.geojson",
+              "idField": "Code",
+              "dataStyle": {
+                "color": {
+                  "field": "Requests",
+                  "fixed": "red"
+                }
+              },
+              "style": {
+                "color": {
+                  "fixed": "rgba(128, 128, 128, 0.15)"
+                },
+                "lineWidth": 1
+              }
+            }
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Top external countries",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 40,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "topk(30, sum by (country, country_name) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | country != \"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value": "Requests",
+              "country_name": "Country",
+              "country": "Code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "client_ip"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Drill down into ${__value.raw}",
+                    "url": "/d/caddy-ip/caddy-ip?var-ip=${__value.raw}&${vhost:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Code"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter on ${__value.raw}",
+                    "url": "/d/caddy-access/caddy-access?var-country=${__value.raw}&${vhost:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "title": "Top external IPs",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "topk(25, sum by (client_ip, country) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") [$__range])))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 8,
+        "h": 10
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value": "Requests",
+              "country_name": "Country",
+              "country": "Code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "client_ip"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Drill down into ${__value.raw}",
+                    "url": "/d/caddy-ip/caddy-ip?var-ip=${__value.raw}&${vhost:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "title": "Top external IPs with 4xx/5xx",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "topk(25, sum by (client_ip, country) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | status >= 400 [$__range])))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 52,
+        "w": 8,
+        "h": 10
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value": "Requests",
+              "country_name": "Country",
+              "country": "Code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "client_ip"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Drill down into ${__value.raw}",
+                    "url": "/d/caddy-ip/caddy-ip?var-ip=${__value.raw}&${vhost:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "title": "Top external 404 paths",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "topk(25, sum by (vhost, uri) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | status = 404 | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` [$__range])))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 52,
+        "w": 8,
+        "h": 10
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value": "Requests",
+              "country_name": "Country",
+              "country": "Code"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "client_ip"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Drill down into ${__value.raw}",
+                    "url": "/d/caddy-ip/caddy-ip?var-ip=${__value.raw}&${vhost:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "title": "External requests with 4xx/5xx",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "oReoNMa4k"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "oReoNMa4k"
+          },
+          "expr": "{namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\" | vhost=~\"$vhost\" | country=~\"$country\" | client_ip != ip(\"10.0.0.0/8\") | client_ip != ip(\"172.16.0.0/12\") | client_ip != ip(\"192.168.0.0/16\") | client_ip != ip(\"100.64.0.0/10\") | client_ip != ip(\"127.0.0.0/8\") | status >= 400 | line_format \"{{.status}} {{.client_ip}} {{.country}} {{.method}} {{.vhost}}{{.uri}}\"",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 62,
+        "w": 24,
+        "h": 12
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "vhost",
+        "label": "Service (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0
+      },
+      {
+        "name": "country",
+        "label": "Country code (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Caddy IP drill-down",
+      "type": "link",
+      "url": "/d/caddy-ip/caddy-ip",
+      "keepTime": true,
+      "includeVars": true
+    }
+  ]
+}
