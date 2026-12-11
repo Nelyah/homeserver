@@ -20,7 +20,17 @@
 	}
 }
 
+# Node and browsers treat "\" as "/" (/x\..\admin -> /admin), Caddy's path
+# matcher doesn't, so a backslash can sneak past any path-based rule.
+(reject_backslash) {
+	@backslash path_regexp \x5c
+	respond @backslash "Bad Request" 400 {
+		close
+	}
+}
+
 (security_headers) {
+	import reject_backslash
 	header {
 		X-Robots-Tag "noindex, nofollow"
 		X-Content-Type-Options "nosniff"
@@ -54,8 +64,6 @@
 	@needs_sso {
 		import is_not_whitelist
 	}
-
-	import geo_allow_eu_and_na
 
 	forward_auth @needs_sso http://tinyauth.pocketid.svc.k8s.nelyah.eu {
 		uri /api/auth/caddy
@@ -181,6 +189,7 @@ api.blog.nelyah.eu {
 	import access_log
 	import security_headers
 
+	import geo_allow_eu_and_na
 	import sso_if_not_whitelist
 	reverse_proxy http://hugo-api.hugo-blog.svc.k8s.nelyah.eu
 }
@@ -188,6 +197,7 @@ api.blog.nelyah.eu {
 influxdb.nelyah.eu {
 	import access_log
 	import security_headers
+	import geo_allow_eu_and_na
 	import sso_if_not_whitelist
 	reverse_proxy http://influxdb.monitoring.svc.k8s.nelyah.eu
 }
@@ -206,12 +216,14 @@ prometheus.nelyah.eu {
 	import access_log
 	import security_headers
 	reverse_proxy http://prometheus.monitoring.svc.k8s.nelyah.eu
+	import geo_allow_eu_and_na
 	import sso_if_not_whitelist
 }
 
 grafana.nelyah.eu {
 	import access_log
 	import security_headers
+	import geo_allow_eu_and_na
 	import sso_if_not_whitelist
 
 	# Actual site configuration below, for example
@@ -277,6 +289,7 @@ photos.nelyah.eu, immich.nelyah.eu {
 	import access_log
 	import security_headers
 
+	import geo_allow_europe
 	import rate_limit_path immich_login /api/auth/login 10 1m
 
 	reverse_proxy http://immich-server.immich.svc.k8s.nelyah.eu
@@ -297,6 +310,7 @@ git.nelyah.eu {
 	import access_log
 	import security_headers
 
+	import geo_allow_eu_and_na
 	import sso_if_not_whitelist
 	import rate_limit_path forgejo_login /user/login* 10 1m
 
@@ -332,6 +346,7 @@ tinyauth.nelyah.eu {
 vault.nelyah.eu {
 	import access_log
 	import security_headers
+	import geo_allow_eu_and_na
 	import sso_if_not_whitelist
 	reverse_proxy http://vault.vault.svc.k8s.nelyah.eu
 }
@@ -349,6 +364,7 @@ atuin.nelyah.eu {
 uptime-kuma.nelyah.eu {
 	import access_log
 	import security_headers
+	import geo_allow_eu_and_na
 	import sso_if_not_whitelist
 	reverse_proxy http://uptime-kuma.uptime-kuma.svc.k8s.nelyah.eu
 }
@@ -357,6 +373,7 @@ homeassistant.nelyah.eu {
 	import access_log
 	import security_headers
 
+	import geo_allow_europe
 	import rate_limit_path ha_login_flow /auth/login_flow* 10 1m
 	import rate_limit_path ha_token /auth/token 10 1m
 
