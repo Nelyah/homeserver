@@ -233,6 +233,9 @@ grafana.nelyah.eu {
 jellyfin.nelyah.eu {
 	import access_log
 	import security_headers
+	# The webOS/Tizen TV apps load the server's web client in an iframe from a
+	# local app origin; SAMEORIGIN blocks it (black screen after entering the URL).
+	header -X-Frame-Options
 
 	import geo_allow_europe
 	import rate_limit_path jellyfin_login_name /Users/AuthenticateByName 10 1m
