@@ -1,0 +1,68 @@
+name: garmin-sync
+
+secrets:
+  vaultPath: garmin-sync
+  includeKeys:
+    - INFLUXDB_TOKEN
+    - INFLUXDB_ORG
+  # The Garmin session (access and refresh token). The job reads it at start and writes it
+  # back when Garmin replaced it, so no volume holds it.
+  writablePaths:
+    - garmin-sync/session
+
+cronJobs:
+  - name: garmin-sync
+    spec:
+      schedule: "17 * * * *"
+      # Two runs would race on the session; the second write would be refused.
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          # A failed run is not retried: the next schedule catches up, and retrying a
+          # rejected session or a rate limit only makes Garmin less cooperative.
+          backoffLimit: 0
+          activeDeadlineSeconds: 1800
+          template:
+            spec:
+              restartPolicy: Never
+              enableServiceLinks: false
+              # The job logs in to Vault with this ServiceAccount's token.
+              serviceAccountName: garmin-sync-vault-auth
+              automountServiceAccountToken: true
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+              volumes:
+                - name: tmp
+                  emptyDir:
+                    sizeLimit: 16Mi
+              containers:
+                - name: garmin-sync
+                  image: homeserver/garmin-sync:latest
+                  imagePullPolicy: IfNotPresent
+                  envFrom:
+                    - secretRef:
+                        name: garmin-sync
+                  env:
+                    - name: INFLUXDB_URL
+                      value: http://influxdb.monitoring.svc.k8s.nelyah.eu
+                    - name: INFLUXDB_BUCKET
+                      value: garmin
+                    - name: GARMIN_SYNC_TOKEN_STORE
+                      value: vault
+                    - name: VAULT_ADDR
+                      value: http://vault.vault.svc.k8s.nelyah.eu
+                  securityContext:
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /tmp
+                      name: tmp
+                  resources:
+                    requests:
+                      cpu: 20m
+                      memory: 96Mi
+                    limits:
+                      memory: 256Mi
