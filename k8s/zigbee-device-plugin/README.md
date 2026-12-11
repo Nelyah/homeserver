@@ -4,7 +4,7 @@ This is a purpose-built Kubernetes device plugin for the single SONOFF Zigbee
 coordinator attached to `home-stockholm`. Device identity, host path, and the
 container path `/dev/zigbee` are compiled into the binary.
 
-The image is deliberately excluded from `build-local-images.sh`: its Dockerfile
+The image is deliberately excluded from `svc upgrade`: its Dockerfile
 is named `Dockerfile.manual`, the builder image is pinned by digest, and the
 DaemonSet uses `imagePullPolicy: Never` with an `OnDelete` update strategy.
 

@@ -2,7 +2,10 @@
   pkgs,
   config,
   ...
-}: {
+}: let
+  helmPackages = import ./helm.nix {inherit pkgs;};
+  svcPackage = import ./backup/svc {inherit pkgs;};
+in {
   # This kubeconfig grants unrestricted cluster administration.
   users.groups.k3s-admin = {};
   users.users.chloe.extraGroups = ["k3s-admin"];
@@ -23,28 +26,21 @@
     ];
   };
 
-  environment.systemPackages = with pkgs; [
-    helmfile
-    k3s
-    k9s # TUI for kubernetes
-    kubectl
-    kubernetes-helm
+  environment.systemPackages = [
+    helmPackages.helmfile # wrapped with helm-diff, for `helmfile diff`
+    helmPackages.helm
+    pkgs.k3s
+    pkgs.k9s # TUI for kubernetes
+    pkgs.kubectl
   ];
 
   systemd.services.homeserver-local-image-refresh = {
-    description = "Build and import homeserver local Kubernetes images";
-    path = with pkgs; [
-      bash
-      docker
-      k3s
-      kubectl
-      sudo
-    ];
-    environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
+    description = "Rebuild homeserver local images and restart outdated Kubernetes workloads";
     serviceConfig = {
       Type = "oneshot";
-      WorkingDirectory = config.server.repoRoot;
-      ExecStart = "${config.server.repoRoot}/k8s/build-local-images.sh";
+      # Rebuild every local image to pick up new base images; config drift is
+      # left for a human to apply.
+      ExecStart = "${svcPackage}/bin/svc upgrade --force-build --no-sync all";
     };
     wants = [
       "docker.service"

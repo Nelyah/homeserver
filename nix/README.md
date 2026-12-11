@@ -20,6 +20,7 @@ To rollback to the previous version
 - Run backups: `sudo svc backup <local|remote> <service|all>`
 - Restore latest snapshot: `sudo svc restore <local|remote> <service> latest`
 - Restore specific snapshot: `sudo svc restore <local|remote> <service> <SNAPSHOT_ID>`
+- Show outdated Kubernetes services: `svc status`; fix them: `svc upgrade <service...|all>` (see `k8s/README.md`)
 - Kubernetes PVC backups scale configured deployments down, back up the PVC backing paths, and restore deployments afterwards.
 
 ## Resources

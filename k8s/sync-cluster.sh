@@ -7,7 +7,7 @@ export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 vault_token_file="${VAULT_TOKEN_FILE:-/var/lib/secrets/vault/access-token}"
 
 ./bootstrap.sh
-./build-local-images.sh
+svc upgrade --force-build --no-sync all
 helmfile --file helmfile.yaml --selector name=vault sync
 if [ "$(id -u)" -eq 0 ] || [ -n "${VAULT_TOKEN:-}" ] || [ -r "$vault_token_file" ]; then
   ./configure-vault-k8s-auth.py --kubeconfig "$KUBECONFIG"
