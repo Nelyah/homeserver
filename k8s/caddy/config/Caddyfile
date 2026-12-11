@@ -306,6 +306,31 @@ audiobookshelf.nelyah.eu {
 	reverse_proxy http://audiobookshelf.audiobookshelf.svc.k8s.nelyah.eu
 }
 
+# No access_log: student IDs in the URL are the app's only credential.
+math.nelyah.eu {
+	import security_headers
+
+	import geo_allow_europe
+	# Limits from the math-practice repo's deploy/SECURITY.md. A classroom
+	# behind one NAT shares a key, so measure before tightening the second.
+	import rate_limit_path math_create_student */createStudentPage 10 1m
+	import rate_limit_path math_remote /_app/remote/* 300 1m
+
+	request_body {
+		max_size 64KB
+	}
+
+	# The app has no auth on /api and /admin (it lists every student link).
+	# Caddy's path matcher decodes %XX, resolves dot segments, merges slashes
+	# and ignores case, so /x/../admin, /%61dmin, //api and /ADMIN all match.
+	@math_admin path /api /api/* /admin /admin/*
+	route @math_admin {
+		import sso_if_not_whitelist
+	}
+
+	reverse_proxy http://math-practice.math-practice.svc.k8s.nelyah.eu
+}
+
 git.nelyah.eu {
 	import access_log
 	import security_headers

@@ -1,6 +1,6 @@
 # Workload hardening
 
-Status: hardening is live for the public-image applications deployed through `charts/app` (atuin, audiobookshelf, homeassistant, immich, jellyfin, monitoring, navidrome, nextcloud, pocketid, tinyauth, synapse, uptime-kuma). Vault, Caddy, Hugo and Forgejo set `securityDefaults: false` and are not hardened yet; their exceptions below describe the planned state.
+Status: hardening is live for the public-image applications deployed through `charts/app` (atuin, audiobookshelf, homeassistant, immich, jellyfin, math-practice, monitoring, navidrome, nextcloud, pocketid, tinyauth, synapse, uptime-kuma). Vault, Caddy, Hugo and Forgejo set `securityDefaults: false` and are not hardened yet; their exceptions below describe the planned state.
 
 Pod Security Admission is restricted in audit/warn mode, pinned to Kubernetes v1.35. Enforcement is intentionally a later step after reviewing exceptions and functional checks.
 

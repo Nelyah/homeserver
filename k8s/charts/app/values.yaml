@@ -21,6 +21,10 @@ secrets:
 # spec: Kubernetes ServiceSpec
 services: []
 
+# name: NetworkPolicy name
+# spec: Kubernetes NetworkPolicySpec
+networkPolicies: []
+
 # name: ConfigMap name
 # data: ConfigMap data
 configMaps: []

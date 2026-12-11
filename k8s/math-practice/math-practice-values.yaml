@@ -1,0 +1,86 @@
+name: math-practice
+
+secrets:
+  enabled: false
+
+persistentVolumeClaims:
+  - name: math-practice-data
+    storage: 1Gi
+
+services:
+  - name: math-practice
+    spec:
+      type: ClusterIP
+      ports:
+        - appProtocol: http
+          name: http
+          port: 80
+          targetPort: http
+      selector:
+        app: math-practice
+
+# The app needs no outbound network access. Ingress stays open: Caddy runs on
+# hostNetwork, so a namespace-based ingress rule would not match it.
+networkPolicies:
+  - name: deny-all-egress
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Egress
+
+deployments:
+  - name: math-practice
+    replicas: 1
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: math-practice-data
+      containers:
+        - name: math-practice
+          image: homeserver/math-practice:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: http
+          securityContext:
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /data
+              name: data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3

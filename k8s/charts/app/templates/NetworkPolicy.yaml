@@ -1,0 +1,11 @@
+{{- $namespace := required "name is required" (default .Values.name .Values.namespace) -}}
+{{- range $policy := .Values.networkPolicies }}
+---
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: {{ required "networkPolicies[].name is required" $policy.name }}
+  namespace: {{ $namespace }}
+spec:
+{{- toYaml (required "networkPolicies[].spec is required" $policy.spec) | nindent 2 }}
+{{- end }}

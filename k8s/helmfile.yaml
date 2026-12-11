@@ -79,6 +79,12 @@ releases:
     values:
       - ./jellyfin/jellyfin-values.yaml
 
+  - name: math-practice
+    namespace: math-practice
+    chart: ./charts/app
+    values:
+      - ./math-practice/math-practice-values.yaml
+
   - name: monitoring
     namespace: monitoring
     chart: ./monitoring
@@ -142,6 +148,7 @@ releases:
       - hugo-blog/hugo-blog
       - immich/immich
       - jellyfin/jellyfin
+      - math-practice/math-practice
       - monitoring/monitoring
       - navidrome/navidrome
       - nextcloud/nextcloud
