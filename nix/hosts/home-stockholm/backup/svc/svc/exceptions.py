@@ -59,6 +59,12 @@ class DockerError(SvcError):
     exit_code = EXIT_CONFIG_ERROR
 
 
+class DeployError(SvcError):
+    """Building, importing or rolling out a service failed."""
+
+    exit_code = EXIT_SERVICE_ACTION_ERROR
+
+
 class KubernetesError(SvcError):
     """Kubernetes command execution failed."""
 

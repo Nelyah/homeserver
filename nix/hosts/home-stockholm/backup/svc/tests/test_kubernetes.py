@@ -58,10 +58,12 @@ class NonTerminalPodSummaryTests(unittest.TestCase):
 class DeploymentScaleDownTests(unittest.IsolatedAsyncioTestCase):
     async def test_terminal_pods_do_not_block_scale_down(self) -> None:
         controller = KubernetesController(kubectl_bin="/bin/true")
-        controller._deployment_selector = AsyncMock(return_value="app=homeassistant")
+        controller._deployment_selector = AsyncMock(  # ty: ignore[invalid-assignment]
+            return_value="app=homeassistant"
+        )
         run_mock = AsyncMock(return_value=KubernetesCommandResult(returncode=1))
-        controller._run = run_mock
-        controller._get_json = AsyncMock(
+        controller._run = run_mock  # ty: ignore[invalid-assignment]
+        controller._get_json = AsyncMock(  # ty: ignore[invalid-assignment]
             return_value={"items": [_pod("old-homeassistant", "Failed")]}
         )
 
@@ -76,9 +78,13 @@ class DeploymentScaleDownTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unknown_pod_blocks_scale_down(self) -> None:
         controller = KubernetesController(kubectl_bin="/bin/true")
-        controller._deployment_selector = AsyncMock(return_value="app=homeassistant")
-        controller._run = AsyncMock(return_value=KubernetesCommandResult(returncode=1))
-        controller._get_json = AsyncMock(
+        controller._deployment_selector = AsyncMock(  # ty: ignore[invalid-assignment]
+            return_value="app=homeassistant"
+        )
+        controller._run = AsyncMock(  # ty: ignore[invalid-assignment]
+            return_value=KubernetesCommandResult(returncode=1)
+        )
+        controller._get_json = AsyncMock(  # ty: ignore[invalid-assignment]
             return_value={"items": [_pod("uncertain-homeassistant", "Unknown")]}
         )
 

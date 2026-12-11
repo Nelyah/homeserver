@@ -4,26 +4,28 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import shlex
 import shutil
 import tempfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from ..config import ServiceConfig
-from ..controllers import ResticRunner
 from ..exceptions import (
     EXIT_CONFIG_ERROR,
     EXIT_RESTIC_ERROR,
     EXIT_SUCCESS,
 )
 
+if TYPE_CHECKING:
+    from ..config import ServiceConfig
+    from ..controllers import ResticRunner
+
 logger = logging.getLogger("svc.core.k3s_restore")
 
 K3S_SNAPSHOTS_PATH = "/var/lib/rancher/k3s/server/db/snapshots"
-K3S_TOKEN_PATH = "/var/lib/rancher/k3s/server/token"
+K3S_TOKEN_PATH = "/var/lib/rancher/k3s/server/token"  # noqa: S105 - a path, not a secret
 K3S_SERVICE = "k3s.service"
 
 
@@ -61,7 +63,7 @@ class K3sRestoreOrchestrator:
         self.dry_run = dry_run
         self.systemctl_bin = systemctl_bin
 
-    async def restore_service(
+    async def restore_service(  # noqa: C901, PLR0911 - linear sequence of guarded steps
         self,
         *,
         svc: ServiceConfig,
@@ -135,7 +137,7 @@ class K3sRestoreOrchestrator:
                     snapshot_id=snapshot_id,
                     message=invalid,
                 )
-            assert snapshot_path is not None
+            assert snapshot_path is not None  # noqa: S101 - narrowed by _validate_staged_files
 
             stop_status = await self._run([self.systemctl_bin, "stop", "k3s"])
             if stop_status != 0:
@@ -314,13 +316,13 @@ class K3sRestoreOrchestrator:
 
         target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         if target.exists() and target.read_bytes() != token_bytes:
-            timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
             backup = target.with_name(f"{target.name}.svc-restore-backup-{timestamp}")
             shutil.copy2(target, backup)
 
         temp = target.with_name(f".{target.name}.svc-restore")
         temp.write_bytes(token_bytes)
-        os.chmod(temp, 0o600)
+        temp.chmod(0o600)
         temp.replace(target)
 
     def _select_snapshot(self, snapshots_dir: Path) -> Path | None:

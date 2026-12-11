@@ -1,0 +1,21 @@
+# Git hooks. Enable once per clone: `lefthook install`.
+pre-commit:
+  parallel: true
+  commands:
+    # shell.nix provides ruff, ty and the Python environment (also used by ty to resolve imports).
+    svc-ruff-check:
+      root: nix/hosts/home-stockholm/backup/svc/
+      glob: "*.{py,toml,nix}"
+      run: nix-shell --run 'ruff check svc tests'
+    svc-ruff-format:
+      root: nix/hosts/home-stockholm/backup/svc/
+      glob: "*.{py,toml,nix}"
+      run: nix-shell --run 'ruff format --check svc tests'
+    svc-ty:
+      root: nix/hosts/home-stockholm/backup/svc/
+      glob: "*.{py,toml,nix}"
+      run: nix-shell --run 'ty check --python "$(command -v python3)"'
+    svc-tests:
+      root: nix/hosts/home-stockholm/backup/svc/
+      glob: "*.{py,toml,nix}"
+      run: nix-shell --run 'python3 -m unittest discover -s tests --quiet'

@@ -4,28 +4,15 @@ import json
 from pathlib import Path
 from typing import TypeVar
 
-from pydantic import BaseModel, Field, ValidationError
-
-try:
-    from pydantic import ConfigDict  # pydantic v2
-except ImportError:  # pragma: no cover
-    ConfigDict = None  # pydantic v1
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .exceptions import ConfigError
 
 
 class PydanticBase(BaseModel):
-    """Base model with compatibility for pydantic v1 and v2."""
+    """Base model: fields may be set by name, unknown fields are rejected."""
 
-    if ConfigDict is not None:
-        model_config = ConfigDict(populate_by_name=True, extra="forbid")
-    else:
-
-        class Config:
-            """Pydantic v1 configuration."""
-
-            allow_population_by_field_name = True
-            extra = "forbid"
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
 
 class RetentionPolicy(PydanticBase):
@@ -83,6 +70,7 @@ class PathsConfig(PydanticBase):
     backup_metadata_root: str = Field(
         default="/var/lib/svc/backup-metadata", alias="backupMetadataRoot"
     )
+    repo_root: str = Field(default="/data/homeserver", alias="repoRoot")
 
 
 class Config(PydanticBase):
@@ -96,10 +84,8 @@ TModel = TypeVar("TModel", bound=BaseModel)
 
 
 def validate_model(model_cls: type[TModel], data: object) -> TModel:
-    """Validate data against a pydantic model (v1/v2 compatible)."""
-    if hasattr(model_cls, "model_validate"):  # pydantic v2
-        return model_cls.model_validate(data)  # type: ignore[attr-defined]
-    return model_cls.parse_obj(data)  # type: ignore[reportDeprecated]  # pydantic v1
+    """Validate data against a pydantic model."""
+    return model_cls.model_validate(data)
 
 
 def load_config(config_path: str) -> Config:

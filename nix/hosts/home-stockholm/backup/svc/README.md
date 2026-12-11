@@ -1,15 +1,28 @@
 # svc
 
-Python CLI for homeserver Restic backups and restores.
+Python CLI for homeserver Restic backups and restores, and Kubernetes service
+status/upgrades (`svc status`, `svc upgrade`; see `k8s/README.md`).
 
 ## Development (uv + nvim)
 
 ```bash
-cd hosts/homeserver/backup/svc
+cd nix/hosts/home-stockholm/backup/svc
 uv sync
 source .venv/bin/activate
 svc --help
 ```
+
+Lint, format check, strict type check and tests (also run by the lefthook
+pre-commit hook; enable it once per clone with `lefthook install`):
+
+```bash
+nix-shell --run 'ruff check svc tests'
+nix-shell --run 'ruff format --check svc tests'
+nix-shell --run 'ty check --python "$(command -v python3)"'
+nix-shell --run 'python3 -m unittest discover -s tests'
+```
+
+Code layout and how to add a command: see `AGENTS.md`.
 
 View all retained logs for the scheduled local or remote backup:
 

@@ -13,12 +13,12 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from typer.testing import CliRunner
 
-from svc.cli.commands.restic_cmd import ResticArgs, ResticCommand
+from svc.cli.command.restic import ResticArgs, ResticCommand
 from svc.cli.parser import app
 from svc.controllers.restic import ResticRunner
 
 if TYPE_CHECKING:
-    from svc.cli.commands.base import AppContext
+    from svc.cli.context import AppContext
 
 
 class ResticCommandTests(unittest.IsolatedAsyncioTestCase):
@@ -38,12 +38,11 @@ class ResticCommandTests(unittest.IsolatedAsyncioTestCase):
         }
 
         with patch(
-            "svc.cli.commands.restic_cmd.load_restic_env",
+            "svc.cli.command.restic.load_restic_env",
             return_value=env_vars,
         ) as load_env:
-            status = await ResticCommand().execute(
+            status = await ResticCommand(ctx).execute(
                 ResticArgs(env="remote", command=("unlock", "--remove-all")),
-                ctx,
             )
 
         self.assertEqual(status, 23)
@@ -54,7 +53,7 @@ class ResticCommandTests(unittest.IsolatedAsyncioTestCase):
 
 class ResticParserTests(unittest.TestCase):
     def test_forwards_all_arguments_after_repository(self) -> None:
-        with patch("svc.cli.commands.restic_cmd.run_command") as run_command:
+        with patch("svc.cli.command.base.run_command") as run_command:
             result = CliRunner().invoke(
                 app,
                 ["restic", "remote", "snapshots", "--json", "--help", "-v"],
@@ -71,7 +70,7 @@ class ResticParserTests(unittest.TestCase):
         )
 
     def test_preserves_restic_separator(self) -> None:
-        with patch("svc.cli.commands.restic_cmd.run_command") as run_command:
+        with patch("svc.cli.command.base.run_command") as run_command:
             result = CliRunner().invoke(
                 app,
                 ["restic", "local", "backup", "--", "-leading-dash"],
@@ -94,7 +93,7 @@ class ResticParserTests(unittest.TestCase):
         self.assertIn("Missing Restic command.", result.output)
 
     def test_wrapper_help_is_available_before_repository(self) -> None:
-        with patch("svc.cli.commands.restic_cmd.run_command") as run_command:
+        with patch("svc.cli.command.base.run_command") as run_command:
             result = CliRunner().invoke(app, ["restic", "--help"])
 
         self.assertEqual(result.exit_code, 0, result.output)
@@ -147,7 +146,7 @@ class CompletionTests(unittest.TestCase):
 
 class GlobalOptionTests(unittest.TestCase):
     def test_accepts_global_option_before_subcommand(self) -> None:
-        with patch("svc.cli.parser.run_command") as run_command:
+        with patch("svc.cli.command.base.run_command") as run_command:
             result = CliRunner().invoke(
                 app,
                 ["--dry-run", "backup", "remote", "all"],

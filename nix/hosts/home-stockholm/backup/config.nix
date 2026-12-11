@@ -72,6 +72,7 @@
     paths = {
       secretsRoot = config.homeserver.paths.secretsRoot;
       backupMetadataRoot = "/var/lib/svc/backup-metadata";
+      repoRoot = config.server.repoRoot;
     };
     services = lib.mapAttrs serializeService services;
   };

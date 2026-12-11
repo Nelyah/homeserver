@@ -119,9 +119,7 @@ class RestoreOrchestrator:
         resolved, missing = await self.path_resolver.resolve_all(
             svc.restore.paths, svc.restore.kubernetes
         )
-        include_paths = [
-            r.filesystem_path for r in resolved if r.source_type != "kubernetes-pvc"
-        ]
+        include_paths = [r.filesystem_path for r in resolved if r.source_type != "kubernetes-pvc"]
         kubernetes_targets = await self._kubernetes_restore_targets(snapshot_id, svc, resolved)
         restore_paths = include_paths + [t.current_path for t in kubernetes_targets]
         snapshot_paths = include_paths + [t.snapshot_path for t in kubernetes_targets]
@@ -212,9 +210,7 @@ class RestoreOrchestrator:
         for target in kubernetes_targets:
             logger.info("  %s -> %s", target.snapshot_path, target.current_path)
 
-    async def _restore_paths(
-        self, snapshot_id: str, include_paths: list[str], target: str
-    ) -> int:
+    async def _restore_paths(self, snapshot_id: str, include_paths: list[str], target: str) -> int:
         """Restore raw filesystem path targets."""
         if not include_paths:
             return 0
@@ -268,11 +264,11 @@ class RestoreOrchestrator:
 
         return targets
 
-    async def _load_backup_metadata(
-        self, snapshot_id: str, service_name: str
-    ) -> dict[str, Any]:
+    async def _load_backup_metadata(self, snapshot_id: str, service_name: str) -> dict[str, Any]:
         """Load service backup metadata from a snapshot if present."""
-        result = await self.restic.dump_file(snapshot_id, str(self._backup_metadata_path(service_name)))
+        result = await self.restic.dump_file(
+            snapshot_id, str(self._backup_metadata_path(service_name))
+        )
         if result.returncode != 0:
             return {}
 
@@ -309,9 +305,7 @@ class RestoreOrchestrator:
 
         return result
 
-    async def _scale_down_kubernetes_deployments(
-        self, svc: ServiceConfig
-    ) -> list[DeploymentScale]:
+    async def _scale_down_kubernetes_deployments(self, svc: ServiceConfig) -> list[DeploymentScale]:
         """Scale configured Kubernetes deployments to zero for restore."""
         kubernetes = svc.restore.kubernetes
         if kubernetes is None:

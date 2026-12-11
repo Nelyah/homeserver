@@ -7,20 +7,19 @@ import logging
 import signal
 import sys
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 import typer
+from rich.logging import RichHandler
 
 from ..config import load_config
-from .commands.base import AppContext, Command
+from .context import AppContext
 from .renderer import create_renderer
 
-TArgs = TypeVar("TArgs")
+if TYPE_CHECKING:
+    from .command.base import Command
 
-try:
-    from rich.logging import RichHandler
-except ImportError:  # pragma: no cover
-    RichHandler = None  # type: ignore[assignment]
+TArgs = TypeVar("TArgs")
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ def setup_logging(*, verbose: bool) -> None:
     """Configure logging based on verbosity."""
     level = logging.DEBUG if verbose else logging.INFO
 
-    if RichHandler is not None and sys.stderr.isatty():
+    if sys.stderr.isatty():
         logging.basicConfig(
             level=level,
             format="%(message)s",
@@ -73,7 +72,7 @@ def _get_app_ctx(ctx: typer.Context) -> AppContext:
     )
 
 
-async def _execute_command(command: Command[TArgs], args: TArgs, app_ctx: AppContext) -> int:
+async def _execute_command(command: Command[TArgs], args: TArgs) -> int:
     """Execute a command while translating SIGTERM into graceful cancellation."""
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
@@ -92,17 +91,17 @@ async def _execute_command(command: Command[TArgs], args: TArgs, app_ctx: AppCon
             pass
 
     try:
-        return await command.execute(args, app_ctx)
+        return await command.execute(args)
     finally:
         if signal_handler_installed:
             loop.remove_signal_handler(signal.SIGTERM)
 
 
-def run_command(ctx: typer.Context, command: Command[TArgs], args: TArgs) -> None:
-    """Run a command object using an isolated asyncio event loop."""
-    app_ctx = _get_app_ctx(ctx)
+def run_command(ctx: typer.Context, command_type: type[Command[TArgs]], args: TArgs) -> None:
+    """Construct a command with its AppContext and run it in an isolated event loop."""
+    command = command_type(_get_app_ctx(ctx))
     try:
-        exit_code = asyncio.run(_execute_command(command, args, app_ctx))
+        exit_code = asyncio.run(_execute_command(command, args))
         raise typer.Exit(code=exit_code)
     except (KeyboardInterrupt, asyncio.CancelledError):
         raise typer.Exit(code=130) from None

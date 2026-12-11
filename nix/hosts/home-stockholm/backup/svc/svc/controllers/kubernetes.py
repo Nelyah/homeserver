@@ -27,6 +27,46 @@ class DeploymentScale:
     replicas: int
 
 
+_RELEASE_ANNOTATION = "meta.helm.sh/release-name"
+_REFRESH_OPT_OUT_LABEL = "homeserver.nelyah.eu/image-refresh"
+
+
+@dataclass(frozen=True)
+class ContainerImage:
+    """A container's image as the Deployment specifies it."""
+
+    container: str
+    image: str
+
+
+@dataclass(frozen=True)
+class RunningContainer:
+    """A container in one of the Deployment's live pods."""
+
+    pod: str
+    container: str
+    image_id: str
+    waiting_reason: str
+
+
+@dataclass
+class Deployment:
+    """A Deployment joined with its live pods."""
+
+    namespace: str
+    name: str
+    release: str | None
+    refresh_opt_out: bool
+    replicas: int
+    ready_replicas: int
+    updated_replicas: int
+    images: list[ContainerImage]
+    running: list[RunningContainer]
+
+    def running_image_ids(self, container: str) -> list[str]:
+        return [c.image_id for c in self.running if c.container == container and c.image_id]
+
+
 @dataclass
 class KubernetesCommandResult:
     """Result of a kubectl command."""
@@ -167,6 +207,50 @@ class KubernetesController:
         if replicas == 0:
             await self._wait_for_no_deployment_pods(namespace, deployment, timeout_seconds)
 
+    async def list_deployments(self) -> list[Deployment]:
+        """All Deployments with the containers of their live (non-deleting) pods."""
+        deployments_obj, pods_obj = await asyncio.gather(
+            self._get_json(["get", "deployments", "--all-namespaces"]),
+            self._get_json(["get", "pods", "--all-namespaces"]),
+        )
+        deployments = [_parse_deployment(item) for item in _items(deployments_obj)]
+        by_key = {(d.namespace, d.name): d for d in deployments}
+        for pod in _items(pods_obj):
+            owner = _pod_deployment(pod)
+            if owner is not None and owner in by_key:
+                by_key[owner].running.extend(_running_containers(pod))
+        return deployments
+
+    async def rollout_restart(self, namespace: str, deployment: str) -> None:
+        """Restart a Deployment's pods so they pick up the current image."""
+        logger.info("Restarting deployment/%s in %s", deployment, namespace)
+        result = await self._run(
+            ["-n", namespace, "rollout", "restart", f"deployment/{deployment}"]
+        )
+        if result.returncode != 0:
+            message = result.stderr.strip() or f"Failed to restart deployment/{deployment}"
+            raise KubernetesError(message)
+
+    async def wait_for_rollout(
+        self, namespace: str, deployment: str, timeout_seconds: int = 300
+    ) -> None:
+        """Wait until a Deployment's rollout has finished."""
+        if self.dry_run:
+            return
+        result = await self._run(
+            [
+                "-n",
+                namespace,
+                "rollout",
+                "status",
+                f"deployment/{deployment}",
+                f"--timeout={timeout_seconds}s",
+            ]
+        )
+        if result.returncode != 0:
+            message = result.stderr.strip() or f"Timed out waiting for deployment/{deployment}"
+            raise KubernetesError(message)
+
     async def pvc_filesystem_path(self, namespace: str, pvc: str) -> str:
         """Resolve a PVC to its backing host filesystem path for local PV backends."""
         pvc_obj = await self._get_json(["-n", namespace, "get", "pvc", pvc])
@@ -240,10 +324,86 @@ class KubernetesController:
         parts: list[str] = []
         for key, value in sorted(match_labels.items()):
             if not isinstance(value, str):
-                message = f"Deployment {namespace}/{deployment} selector label {key} is not a string"
+                message = (
+                    f"Deployment {namespace}/{deployment} selector label {key} is not a string"
+                )
                 raise KubernetesError(message)
             parts.append(f"{key}={value}")
         return ",".join(parts)
+
+
+def _items(obj: dict[str, Any]) -> list[dict[str, Any]]:
+    """Object entries of a kubectl list response."""
+    raw = obj.get("items")
+    if not isinstance(raw, list):
+        return []
+    return [cast("dict[str, Any]", i) for i in cast("list[Any]", raw) if isinstance(i, dict)]
+
+
+def _list_field(obj: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    return _items({"items": obj.get(key)})
+
+
+def _str_field(obj: dict[str, Any], key: str) -> str:
+    value = obj.get(key)
+    return value if isinstance(value, str) else ""
+
+
+def _int_field(obj: dict[str, Any], key: str, default: int = 0) -> int:
+    value = obj.get(key)
+    return value if isinstance(value, int) else default
+
+
+def _parse_deployment(item: dict[str, Any]) -> Deployment:
+    metadata = _dict_field(item, "metadata")
+    spec = _dict_field(item, "spec")
+    status = _dict_field(item, "status")
+    pod_spec = _dict_field(_dict_field(spec, "template"), "spec")
+    annotations = _dict_field(metadata, "annotations")
+    labels = _dict_field(metadata, "labels")
+    return Deployment(
+        namespace=_str_field(metadata, "namespace"),
+        name=_str_field(metadata, "name"),
+        release=_str_field(annotations, _RELEASE_ANNOTATION) or None,
+        refresh_opt_out=labels.get(_REFRESH_OPT_OUT_LABEL) == "false",
+        replicas=_int_field(spec, "replicas", 1),
+        ready_replicas=_int_field(status, "readyReplicas"),
+        updated_replicas=_int_field(status, "updatedReplicas"),
+        images=[
+            ContainerImage(container=_str_field(c, "name"), image=_str_field(c, "image"))
+            for c in _list_field(pod_spec, "containers")
+        ],
+        running=[],
+    )
+
+
+def _pod_deployment(pod: dict[str, Any]) -> tuple[str, str] | None:
+    """(namespace, deployment) owning a live pod, via its ReplicaSet's name."""
+    metadata = _dict_field(pod, "metadata")
+    if metadata.get("deletionTimestamp"):
+        return None
+    template_hash = _str_field(_dict_field(metadata, "labels"), "pod-template-hash")
+    for owner in _list_field(metadata, "ownerReferences"):
+        name = _str_field(owner, "name")
+        suffix = f"-{template_hash}"
+        if _str_field(owner, "kind") == "ReplicaSet" and template_hash and name.endswith(suffix):
+            return _str_field(metadata, "namespace"), name.removesuffix(suffix)
+    return None
+
+
+def _running_containers(pod: dict[str, Any]) -> list[RunningContainer]:
+    pod_name = _str_field(_dict_field(pod, "metadata"), "name")
+    return [
+        RunningContainer(
+            pod=pod_name,
+            container=_str_field(status, "name"),
+            image_id=_str_field(status, "imageID"),
+            waiting_reason=_str_field(
+                _dict_field(_dict_field(status, "state"), "waiting"), "reason"
+            ),
+        )
+        for status in _list_field(_dict_field(pod, "status"), "containerStatuses")
+    ]
 
 
 def _dict_field(obj: dict[str, Any], key: str) -> dict[str, Any]:

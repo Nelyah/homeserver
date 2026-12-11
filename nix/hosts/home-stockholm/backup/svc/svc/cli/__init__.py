@@ -1,6 +1,7 @@
 """CLI components for svc."""
 
-from .commands import AppContext, Command
+from .command import Command
+from .context import AppContext
 from .parser import app
 from .renderer import (
     PlainRenderer,

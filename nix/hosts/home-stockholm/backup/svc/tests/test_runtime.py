@@ -5,7 +5,6 @@
 import asyncio
 import signal
 import unittest
-from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import patch
 
@@ -19,7 +18,7 @@ class RuntimeCancellationTests(unittest.IsolatedAsyncioTestCase):
         cleaned_up = False
 
         class WaitingCommand:
-            async def execute(self, _args: object, _ctx: object) -> int:
+            async def execute(self, _args: object) -> None:
                 nonlocal cleaned_up
                 handlers[signal.SIGTERM]()
                 handlers[signal.SIGTERM]()
@@ -39,7 +38,6 @@ class RuntimeCancellationTests(unittest.IsolatedAsyncioTestCase):
             await _execute_command(
                 cast("Any", WaitingCommand()),
                 object(),
-                cast("Any", SimpleNamespace()),
             )
 
         self.assertTrue(cleaned_up)

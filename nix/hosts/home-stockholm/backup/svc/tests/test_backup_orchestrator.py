@@ -51,7 +51,9 @@ class BackupOrchestratorTests(unittest.IsolatedAsyncioTestCase):
             kubernetes=cast("Any", kubernetes),
             path_resolver=cast("Any", SimpleNamespace()),
         )
-        orchestrator._prepare_backup_paths = AsyncMock(return_value=(["/data"], None))
+        orchestrator._prepare_backup_paths = AsyncMock(  # ty: ignore[invalid-assignment]
+            return_value=(["/data"], None)
+        )
         return orchestrator, service, restic, kubernetes
 
     async def test_restic_failure_restores_captured_replica_counts(self) -> None:
