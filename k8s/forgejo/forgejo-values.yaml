@@ -128,6 +128,16 @@ deployments:
               value: "22"
             - name: FORGEJO__service__DISABLE_REGISTRATION
               value: "true"
+            # Web login only through the Pocket ID OAuth2 source. Git over SSH
+            # and access tokens keep working; account passwords do not.
+            - name: FORGEJO__service__ENABLE_INTERNAL_SIGNIN
+              value: "false"
+            - name: FORGEJO__service__ENABLE_BASIC_AUTHENTICATION
+              value: "false"
+            - name: FORGEJO__openid__ENABLE_OPENID_SIGNIN
+              value: "false"
+            - name: FORGEJO__openid__ENABLE_OPENID_SIGNUP
+              value: "false"
             - name: FORGEJO__repository__ENABLE_PUSH_CREATE_USER
               value: "true"
           volumeMounts:
