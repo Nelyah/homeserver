@@ -51,8 +51,6 @@ cronJobs:
                       value: http://influxdb.monitoring.svc.k8s.nelyah.eu
                     - name: INFLUXDB_BUCKET
                       value: garmin
-                    - name: GARMIN_SYNC_TOKEN_STORE
-                      value: vault
                     - name: VAULT_ADDR
                       value: http://vault.vault.svc.k8s.nelyah.eu
                   securityContext:
@@ -60,9 +58,10 @@ cronJobs:
                   volumeMounts:
                     - mountPath: /tmp
                       name: tmp
+                  # Decoding the FIT file of a marathon peaks near 180Mi.
                   resources:
                     requests:
                       cpu: 20m
-                      memory: 96Mi
+                      memory: 128Mi
                     limits:
-                      memory: 256Mi
+                      memory: 512Mi
