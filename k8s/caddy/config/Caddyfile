@@ -60,16 +60,32 @@
 	}
 }
 
+# takes one argument to define the group that is allowed to connect
 (sso_if_not_whitelist) {
 	@needs_sso {
 		import is_not_whitelist
 	}
+	@sso_group_denied {
+		import is_not_whitelist
+		not header_regexp Remote-Groups (^|,)({args[0]}|admin)(,|$)
+	}
 
-	forward_auth @needs_sso http://tinyauth.pocketid.svc.k8s.nelyah.eu {
-		uri /api/auth/caddy
-		copy_headers Remote-User Remote-Name Remote-Email Remote-Groups
-		trusted_proxies private_ranges
-		trusted_proxies 100.64.0.0/10
+	# route keeps this order; by default request_header would run after forward_auth
+	route {
+		# Never pass client-supplied identity headers upstream
+		request_header -Remote-User
+		request_header -Remote-Name
+		request_header -Remote-Email
+		request_header -Remote-Groups
+
+		forward_auth @needs_sso http://tinyauth.pocketid.svc.k8s.nelyah.eu {
+			uri /api/auth/caddy
+			copy_headers Remote-User Remote-Name Remote-Email Remote-Groups
+			trusted_proxies private_ranges
+			trusted_proxies 100.64.0.0/10
+		}
+
+		respond @sso_group_denied "Forbidden: requires Pocket ID group {args[0]}" 403
 	}
 }
 
@@ -190,7 +206,7 @@ api.blog.nelyah.eu {
 	import security_headers
 
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist
+	import sso_if_not_whitelist admin
 	reverse_proxy http://hugo-api.hugo-blog.svc.k8s.nelyah.eu
 }
 
@@ -198,7 +214,7 @@ influxdb.nelyah.eu {
 	import access_log
 	import security_headers
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist
+	import sso_if_not_whitelist monitoring
 	reverse_proxy http://influxdb.monitoring.svc.k8s.nelyah.eu
 }
 
@@ -217,14 +233,14 @@ prometheus.nelyah.eu {
 	import security_headers
 	reverse_proxy http://prometheus.monitoring.svc.k8s.nelyah.eu
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist
+	import sso_if_not_whitelist monitoring
 }
 
 grafana.nelyah.eu {
 	import access_log
 	import security_headers
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist
+	import sso_if_not_whitelist monitoring
 
 	# Actual site configuration below, for example
 	reverse_proxy http://grafana.monitoring.svc.k8s.nelyah.eu
@@ -293,6 +309,7 @@ photos.nelyah.eu, immich.nelyah.eu {
 	import security_headers
 
 	import geo_allow_europe
+	import sso_if_not_whitelist photos
 	import rate_limit_path immich_login /api/auth/login 10 1m
 
 	reverse_proxy http://immich-server.immich.svc.k8s.nelyah.eu
@@ -328,7 +345,7 @@ math.nelyah.eu {
 	# and ignores case, so /x/../admin, /%61dmin, //api and /ADMIN all match.
 	@math_admin path /api /api/* /admin /admin/*
 	route @math_admin {
-		import sso_if_not_whitelist
+		import sso_if_not_whitelist admin
 	}
 
 	reverse_proxy http://math-practice.math-practice.svc.k8s.nelyah.eu
@@ -339,7 +356,7 @@ git.nelyah.eu {
 	import security_headers
 
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist
+	import sso_if_not_whitelist git
 	import rate_limit_path forgejo_login /user/login* 10 1m
 
 	request_body {
@@ -375,7 +392,7 @@ vault.nelyah.eu {
 	import access_log
 	import security_headers
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist
+	import sso_if_not_whitelist admin
 	reverse_proxy http://vault.vault.svc.k8s.nelyah.eu
 }
 
@@ -393,7 +410,7 @@ uptime-kuma.nelyah.eu {
 	import access_log
 	import security_headers
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist
+	import sso_if_not_whitelist monitoring
 	reverse_proxy http://uptime-kuma.uptime-kuma.svc.k8s.nelyah.eu
 }
 
@@ -417,7 +434,6 @@ matrix.nelyah.eu {
 	}
 	log_skip @matrix_noise
 	import security_headers
-	import geo_allow_eu_and_na
 	# import rate_limit_site synapse_global 1000 1m
 
 	# Matrix media uploads can be up to 50MB
