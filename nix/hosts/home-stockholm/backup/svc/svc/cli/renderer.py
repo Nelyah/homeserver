@@ -183,13 +183,16 @@ class PlainRenderer(Renderer):
         print(f"\n{title}")
         print("-" * len(title))
 
-        # Print header
-        header = "  ".join(col.name for col in columns)
-        print(header)
-
-        # Print rows
-        for row in rows:
-            print("  ".join(str(cell) for cell in row.cells))
+        table = [[col.name for col in columns]] + [
+            [str(cell) for cell in row.cells] for row in rows
+        ]
+        widths = [max(len(line[i]) for line in table) for i in range(len(columns))]
+        for line in table:
+            print(
+                "  ".join(
+                    cell.ljust(width) for cell, width in zip(line, widths, strict=True)
+                ).rstrip()
+            )
 
         print()
 
