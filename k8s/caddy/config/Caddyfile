@@ -412,6 +412,7 @@ atuin.nelyah.eu {
 
 	import geo_allow_eu_and_na
 	import rate_limit_site atuin_global 100 1m
+	import rate_limit_path atuin_login /login 10 1m
 
 	reverse_proxy http://atuin.atuin.svc.k8s.nelyah.eu
 }
