@@ -432,6 +432,22 @@ homeassistant.nelyah.eu {
 	import rate_limit_path ha_login_flow /auth/login_flow* 10 1m
 	import rate_limit_path ha_token /auth/token 10 1m
 
+	# SSO doesn't work on the iOS app.
+	# Here the certificate that clients auth against.
+	# To generate a key for that certificate, see the related bash script
+	tls {
+		client_auth {
+			mode verify_if_given
+			trust_pool file /etc/caddy/ha-clients-ca.pem
+		}
+	}
+
+	# No client certificate: Pocket ID, like any other SSO site.
+	@no_client_cert vars {http.request.tls.client.subject} ""
+	route @no_client_cert {
+		import sso_if_not_whitelist homeassistant
+	}
+
 	reverse_proxy http://homeassistant.homeassistant.svc.k8s.nelyah.eu
 }
 

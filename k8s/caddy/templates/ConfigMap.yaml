@@ -8,3 +8,6 @@ metadata:
 data:
   Caddyfile: |-
 {{ .Files.Get "config/Caddyfile" | nindent 4 }}
+  # Caddy refuses to start without this file, so fail the render instead.
+  ha-clients-ca.pem: |-
+{{ required "config/ha-clients-ca.pem is missing: run k8s/caddy/ha-client-cert.sh" (.Files.Get "config/ha-clients-ca.pem") | nindent 4 }}
