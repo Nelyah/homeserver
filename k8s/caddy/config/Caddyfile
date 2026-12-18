@@ -225,6 +225,16 @@ music.nelyah.eu {
 	import geo_allow_eu_and_na
 	import rate_limit_path navidrome_login /auth/login 10 1m
 
+	# Navidrome logs in whoever Remote-User names when the request comes from
+	# Caddy (ND_EXTAUTH_TRUSTEDSOURCES).
+	request_header -Remote-User
+
+	# Subsonic clients can't follow the SSO redirect
+	@navidrome_sso not path /rest/*
+	route @navidrome_sso {
+		import sso_if_not_whitelist music
+	}
+
 	reverse_proxy http://navidrome.navidrome.svc.k8s.nelyah.eu
 }
 

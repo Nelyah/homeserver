@@ -59,6 +59,11 @@ deployments:
               value: 100MB
             - name: ND_SESSIONTIMEOUT
               value: 744h
+              # SSO: trust the Remote-User header tinyauth sets
+              # We're only trusting this IP (node's cni0 interface). 
+              # Caddy runs on host network so that's where it comes from.
+            - name: ND_EXTAUTH_TRUSTEDSOURCES
+              value: 10.42.0.1/32
           volumeMounts:
             - mountPath: /data
               name: navidrome-data
