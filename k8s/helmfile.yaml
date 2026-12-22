@@ -35,6 +35,15 @@ releases:
     values:
       - ./forgejo/forgejo-values.yaml
 
+  - name: garmin-sync
+    namespace: garmin-sync
+    chart: ./charts/app
+    needs:
+      - vault/vault
+      - monitoring/monitoring
+    values:
+      - ./garmin-sync/garmin-sync-values.yaml
+
   - name: zigbee-device-plugin
     namespace: kube-system
     chart: ./zigbee-device-plugin
