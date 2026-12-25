@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+root=$1
+days=$2
+
+find "$root" -type d -name target -exec test -f '{}/.rustc_info.json' ';' -print0 -prune |
+    while IFS= read -r -d '' target; do
+        recent=$(find "$target" -type f -mtime "-$days" -print -quit)
+        if [[ -n $recent ]]; then continue; fi
+        size=$(du -sh "$target" | cut -f1)
+        rm -rf -- "$target"
+        echo "$(date '+%F %T') removed $target ($size)"
+    done

@@ -1,0 +1,1 @@
+{ home.".screenrc" = file ".screenrc" }

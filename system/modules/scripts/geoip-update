@@ -1,0 +1,30 @@
+#!/bin/bash
+# Caddy needs this database before the first weekly refresh.
+set -euo pipefail
+db=/var/lib/geoip/GeoLite2-Country.mmdb
+valid() {
+    # This is an offline lookup in the candidate database.
+    mmdblookup --file "$1" --ip 8.8.8.8 country iso_code >/dev/null
+}
+if [[ -L $db || ( -e $db && ! -f $db ) ]]; then
+    echo "Unsafe GeoIP database path" >&2
+    exit 1
+fi
+case "${1-}" in
+    --ensure)
+        if [[ -f $db ]]; then
+            [[ $(stat -c '%u:%g:%a:%h' "$db") == 0:0:644:1 ]]
+            valid "$db"
+            exit 0
+        fi ;;
+    "") ;;
+    *) exit 2 ;;
+esac
+tmp=$(mktemp "$db.XXXXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+curl -fsSL --retry 2 --retry-max-time 120 --max-time 60 --max-filesize 33554432 \
+    --proto '=https' -o "$tmp" \
+    https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb
+valid "$tmp"
+chmod 0644 "$tmp"
+mv -f -- "$tmp" "$db"

@@ -1,0 +1,136 @@
+#! /usr/bin/env bash
+
+get_project_argument () {
+    grep -qE "(-and|and-)" <<< "$1" && echo "proj:$1" || echo "proj == $1"
+}
+
+get_project_regular_tasks_uuid () {
+    project_argument="$(get_project_argument "$1")"
+    task status:completed end.after:'today-6days' -main "$project_argument" export | jq -r '.[].uuid'
+}
+
+get_done_project_main_tasks_uuid () {
+    project_argument="$(get_project_argument "$1")"
+    task status:completed end.after:'today-6days' +main "$project_argument" export | jq -r '.[].uuid'
+}
+
+get_deleted_project_main_tasks_uuid () {
+    project_argument="$(get_project_argument "$1")"
+    task status:deleted end.after:'today-6days' +main "$project_argument" export | jq -r '.[].uuid'
+}
+
+get_progress_project_main_tasks_uuid () {
+    project_argument="$(get_project_argument "$1")"
+    task status:pending -backlog +main "$project_argument" export | jq -r '.[].uuid'
+}
+
+sed_gitlab () {
+    sed -E 's,^( *- )(.*git\..*/)([^/]*),\1[!\3](\2\3),'
+}
+
+sed_jira () {
+    sed -E 's,^( *- )(.*jira\..*/)([^/]*),\1[\3](\2\3),'
+}
+
+format_main_task () {
+    task_uuid="$1"
+    task_status="$2"
+
+    echo "- [$task_status] $(task _get "$task_uuid".description)"
+    task "$task_uuid" export | jq -r '.[]
+                                      | select(.annotations != null)
+                                      | "    - " + .annotations[].description' | \
+        sed_gitlab | \
+        sed_jira
+}
+
+format_regular_task () {
+    task_uuid="$1"
+
+    echo "    - $(task "$task_uuid" export | jq -r '.[].description' )"
+    task "$task_uuid" export | jq -r '.[]
+                                      | select(.annotations != null)
+                                      | "        - " + .annotations[].description' | \
+        sed_gitlab | \
+        sed_jira
+}
+
+print_deleted_projects () {
+    for proj in "${deleted_projects[@]}"; do
+        for uuid in $(get_deleted_project_main_tasks_uuid "$proj"); do
+            format_main_task "$uuid" "cancelled"
+        done
+        for uuid in $(get_project_regular_tasks_uuid "$proj"); do
+            format_regular_task "$uuid"
+        done
+        echo ""
+    done
+}
+
+print_done_projects () {
+    for proj in "${done_projects[@]}"; do
+        for uuid in $(get_done_project_main_tasks_uuid "$proj"); do
+            format_main_task "$uuid" "done"
+        done
+        for uuid in $(get_project_regular_tasks_uuid "$proj"); do
+            format_regular_task "$uuid"
+        done
+        echo ""
+    done
+}
+
+print_progress_projects () {
+    for proj in "${progress_projects[@]}"; do
+        for uuid in $(get_progress_project_main_tasks_uuid "$proj"); do
+            format_main_task "$uuid" "progress"
+        done
+        for uuid in $(get_project_regular_tasks_uuid "$proj"); do
+            format_regular_task "$uuid"
+        done
+        echo ""
+    done
+}
+
+check_requirements () {
+    if ! hash task &> /dev/null; then
+        echo "Error: You must install taskwarrior ('task')" >&2
+        exit 1
+    fi
+
+    if ! hash jq &> /dev/null; then
+        echo "Error: You must install 'jq'" >&2
+        exit 1
+    fi
+}
+
+main () {
+    check_requirements
+
+    progress_projects=()
+    all_projects=( $(task \( status:completed or status:deleted \) end.after:'today-6days' export | \
+        jq -r '.[] | select(.project != null)
+                   | .project' | \
+        sort -u) )
+    done_projects=( $(task status:completed end.after:'today-6days' +main export | \
+        jq -r '.[] | select(.project != null)
+                   | .project' | \
+        sort -u)
+    )
+    deleted_projects=( $(task status:deleted end.after:'today-6days' +main export | \
+        jq -r '.[] | select(.project != null)
+                   | .project' | \
+        sort -u)
+    )
+
+    for proj in "${all_projects[@]}"; do
+        ! grep -qE "\b${proj}([^.]|\b)" <<< "${done_projects[@]}" && \
+            ! grep -qE "\b${proj}([^.]|\b)" <<< "${deleted_projects[@]}" && \
+            progress_projects+=( "$proj" )
+    done
+
+    print_deleted_projects
+    print_done_projects
+    print_progress_projects
+}
+
+main

@@ -1,0 +1,114 @@
+directory: /data/music/library/
+library: /data/music/beets-library.db
+
+asciify_paths: yes
+threaded: yes
+per_disc_numbering: yes
+group_albums: yes
+
+import:
+  # write metadata to music files
+  write: yes
+
+  # move imported files from source to the music directory
+  move: yes
+  resume: ask
+  log: beetslog.log
+
+# Plugins --------------------------------------------------------------------
+
+plugins: [
+  info,
+  edit,
+  fetchart,
+  embedart,
+  discogs,
+  # ftintitle,
+  missing,
+  # scrub,
+  zero,
+  duplicates,
+  fromfilename,
+  convert,
+  extrafiles,
+  permissions
+]
+
+extrafiles:
+    patterns:
+        all: '*.*'
+
+replace:
+  '[\\/]': _        # bask/forward slash
+  '^\.': _          # leading period
+  '[\x00-\x1f]': _  # control characters
+  '[<>:"\?\*\|]': _ # Windows reserved
+  '\.$': _          # trailing period
+  '\s+$': ''        # consecutive whitespace
+  '^\s+': ''        # leading whitespace
+  '[“”]': '"'       # typographical quotes
+
+
+fetchart:
+  auto: yes
+  cover_names: cover front album art
+  fanarttv_key: REDACTED
+  google_key: REDACTED
+  sources: filesystem coverart amazon wikipedia albumart itunes google
+
+embedart:
+  auto: yes
+  compare_threshold: 50
+  ifempty: yes
+
+missing:
+  format: $albumartist - $album - $title
+  count: yes
+  total: no
+
+chroma:
+  auto: yes
+
+# scrub:
+#   auto: yes
+
+zero:
+  fields: comments
+
+duplicates:
+  count: yes
+  duplicates:
+  tiebreak:
+    items: [bitrate]
+
+match:
+  preferred:
+      countries: ['US', 'GB|UK', 'FR', 'ES', 'IT']
+      original_year: yes
+
+# convert:
+#   auto: no
+#   tmpdir: /datastore/tmp/
+#   formats:
+#     mp3_320:
+#       command: ffmpeg -i $source -y -vn -b:a 320k $dest
+#       extension: mp3
+
+permissions:
+  file: 644
+  dir: 755
+
+
+ignore: .AppleDouble ._* *~ .DS_Store
+
+# Paths ----------------------------------------------------------------------
+
+# Paths and filenames for music files
+# relative to music directory
+paths:
+  default: $albumartist/$album%aunique{album albumartist, composer}/$disc-$track $title
+  singleton: Singletons/$artist - $title
+  comp: Various_Artist/$album%aunique{}/$disc-$track $title
+  albumtype:soundtrack: Soundtracks/$album/$disc-$track $title
+
+itemfields: track title albumartist composer artist album

@@ -169,10 +169,6 @@
       hostPath = ./hosts/home-stockholm;
     };
 
-    nixosConfigurations.home-paris = mkNixosHost {
-      hostPath = ./hosts/home-paris;
-    };
-
     apps.${darwinSystem} = {
       default = {
         type = "app";

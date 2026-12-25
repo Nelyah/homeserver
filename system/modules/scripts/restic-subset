@@ -1,0 +1,14 @@
+#!/bin/bash
+# Advance only after a successful check so a failed subset is retried.
+set -euo pipefail
+case "${1-}" in local|remote) ;; *) exit 2 ;; esac
+umask 077
+path=/var/lib/restic/$1-subset-counter
+exec 8>"$path.lock"
+flock -n 8
+number=1
+if [[ -f $path ]]; then read -r number <"$path"; fi
+[[ $number =~ ^([1-9]|1[012])$ ]] || exit 2
+/usr/bin/restic check --read-data-subset="$number/12"
+printf '%d\n' "$((number % 12 + 1))" >"$path.next"
+mv -- "$path.next" "$path"

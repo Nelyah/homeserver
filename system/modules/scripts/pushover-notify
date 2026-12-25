@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+: "${PUSHOVER_TOKEN:?}" "${PUSHOVER_USER:?}"
+jq -nr --arg unit "${1:?}" '
+    {
+        token: env.PUSHOVER_TOKEN,
+        user: env.PUSHOVER_USER,
+        title: "Homeserver Alert: \($unit) failed",
+        message: "Service \($unit) has failed. Check logs with journalctl -u \($unit)",
+        sound: "pushover",
+        priority: "1"
+    } | to_entries | map("\(.key)=\(.value | @uri)") | join("&")
+' | curl -qfsS --max-time 30 --data @- -o /dev/null https://api.pushover.net/1/messages.json

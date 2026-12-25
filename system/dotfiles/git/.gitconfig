@@ -1,0 +1,345 @@
+[color]
+    branch      = auto
+    diff        = auto
+    status      = auto
+    interactive = auto
+    status      = auto
+    ui          = true
+[color "diff-highlight"]
+    oldNormal = red bold
+    oldHighlight = red bold 52
+    newNormal = green bold
+    newHighlight = green bold 22
+
+# color.decorate.<slot>
+#     Use customized color for git log --decorate output.  <slot> is one of branch, remoteBranch, tag,
+#     stash or HEAD for local branches, remote-tracking branches, tags, stash and HEAD, respectively.
+[color "decorate"]
+    HEAD = "44 bold"
+    branch = "#b8a4ef"
+    remoteBranch = 98
+    tag = "203 bold"
+    stash = "bold magenta"
+
+[color "tl"]
+    date = blue
+    author = "#7f9673"
+
+# color.branch
+#     A boolean to enable/disable color in the output of git-branch(1). May be set to always, false (or
+#     never) or auto (or true), in which case colors are used only when the output is to a terminal.
+#     Defaults to false.
+
+# color.interactive
+#     When set to always, always use colors for interactive prompts and displays (such as those used by
+#     "git-add --interactive"). When false (or never), never. When set to true or auto, use colors only
+#     when the output is to the terminal. Defaults to false.
+
+# color.diff
+#     Whether to use ANSI escape sequences to add color to patches. If this is set to always, git-
+#     diff(1), git-log(1), and git-show(1) will use color for all patches. If it is set to true or
+#     auto, those commands will only use color when output is to the terminal. Defaults to false.
+
+#     This does not affect git-format-patch(1) nor the git-diff-* plumbing commands. Can be overridden
+#     on the command line with the --color[=<when>] option.
+
+# color.pager
+#     A boolean to enable/disable colored output when the pager is in use (default is true).
+
+# color.showbranch
+#     A boolean to enable/disable color in the output of git-show-branch(1). May be set to always,
+#     false (or never) or auto (or true), in which case colors are used only when the output is to a
+#     terminal. Defaults to false.
+
+# color.status
+#     A boolean to enable/disable color in the output of git-status(1). May be set to always, false (or
+#     never) or auto (or true), in which case colors are used only when the output is to a terminal.
+#     Defaults to false.
+
+# color.ui
+#     This variable determines the default value for variables such as color.diff and color.grep that
+#     control the use of color per command family. Its scope will expand as more commands learn
+#     configuration to set a default for the --color option. Set it to always if you want all output
+#     not intended for machine consumption to use color, to true or auto if you want such output to use
+#     color when written to the terminal, or to false or never if you prefer git commands not to use
+#     color unless enabled explicitly with some other configuration or the --color option.
+
+
+# color.branch.<slot>
+#     Use customized color for branch coloration.  <slot> is one of current (the current branch), local
+#     (a local branch), remote (a remote-tracking branch in refs/remotes/), plain (other refs).
+
+#     The value for these configuration variables is a list of colors (at most two) and attributes (at
+#     most one), separated by spaces. The colors accepted are:
+#       normal, black, red, green, yellow, blue, magenta, cyan and white;
+#     the attributes are:
+#       bold, dim, ul, blink and reverse.
+#
+#     The first color given is the foreground; the second is the background.
+#     The position of the attribute, if any, doesn't matter.
+
+# color.diff.<slot>
+#     Use customized color for diff colorization.  <slot> specifies which part of the patch to use the
+#     specified color, and is one of plain (context text), meta (metainformation), frag (hunk header),
+#     func (function in hunk header), old (removed lines), new (added lines), commit (commit headers),
+#     or whitespace (highlighting whitespace errors). The values of these variables may be specified as
+#     in color.branch.<slot>.
+[color "diff"]
+    meta = yellow
+    frag = magenta bold
+    commit = 212
+    old = red bold
+    new = green bold
+    whitespace = red reverse
+
+
+# color.interactive.<slot>
+#     Use customized color for git add --interactive output.  <slot> may be prompt, header, help or
+#     error, for four distinct types of normal output from interactive commands. The values of these
+#     variables may be specified as in color.branch.<slot>.
+
+# color.status.<slot>
+#     Use customized color for status colorization.  <slot> is one of header (the header text of the
+#     status message), added or updated (files which are added but not committed), changed (files which
+#     are changed but not added in the index), untracked (files which are not tracked by git), branch
+#     (the current branch), or nobranch (the color the no branch warning is shown in, defaulting to
+#     red). The values of these variables may be specified as in color.branch.<slot>.
+[color "status"]
+[alias]
+    bll             = bl --local
+    ane             = commit --amend --no-edit
+    cp              = cherry-pick
+    st              = status
+    ci              = commit
+    amend           = commit --amend
+    co              = checkout
+    br              = branch
+    rbi             = rebase -i
+    rb              = rebase
+    lint            = "!sh -c 'git status | awk \"/modified/ {print \\$3}\" | xargs -L 1 php -l'"
+    logfull         = log --pretty=fuller --graph --stat -p
+    cat             = cat-file -p
+    unstage         = reset HEAD
+    undomerge       = reset --hard ORIG_HEAD
+    oups            = commit -a --amend -C HEAD
+    lsm             = ls-files -m
+    diff            = diff --relative
+    d               = diff --relative
+    ds              = -c delta.features=side-by-side diff --relative
+    push-br         = "!sh -c \"git push --set-upstream origin $(git branch --show-current)\""
+    fetch-rbm       = fetch origin master:master
+
+[core]
+    excludesfile    = ~/.globalgitignore
+    eol             = lf
+    pager = delta
+
+[interactive]
+    diffFilter = delta --color-only
+
+[delta]
+    navigate = true    # use n and N to move between diff sections
+    line-numbers = true
+    features = "nelyah_theme"
+
+[delta "side-by-side"]
+    side-by-side = true
+    features = "nelyah_theme"
+
+[delta "nelyah_theme"]
+    map-styles = bold purple => syntax "#330033", bold cyan => syntax "#00264d"
+
+    minus-emph-style = auto "#923a3a"
+    minus-non-emph-style = syntax "#333300"
+    minus-style = "#cccccc" "#491d1d"
+    plus-emph-style = "#eeeeee" "#245b24"
+    plus-non-emph-style = bold syntax "#333300"
+    plus-style = bold syntax "#1d491d"
+
+    keep-plus-minus-markers = false
+    hunk-header-decoration-style = omit
+    hunk-header-style = syntax auto
+
+    line-numbers-left-format = " {nm:>3} │"
+    line-numbers-left-style = red
+    line-numbers-right-format = " {np:>3} │"
+    line-numbers-right-style = green
+    line-numbers-minus-style = red italic
+    line-numbers-plus-style = green italic
+    line-numbers-zero-style = "#434C5E" italic
+    dark = true
+
+    file-style = "#8893aa" bold
+    file-decoration-style = "#8893aa" ul
+    file-added-label = [+]
+    file-copied-label = [==]
+    file-modified-label = [*]
+    file-removed-label = [-]
+    file-renamed-label = [->]
+
+    zero-style = syntax
+    blame-code-style = syntax
+    blame-format = "{author:<18} ({commit:>9}) {timestamp:^16}"
+    blame-palette = "#2E3440" "#3B4252" "#434C5E" "#4C566A"
+    merge-conflict-begin-symbol = ~
+    merge-conflict-end-symbol = ~
+    merge-conflict-ours-diff-header-style = "#F1FA8C" bold
+    merge-conflict-ours-diff-header-decoration-style = "#434C5E" box
+    merge-conflict-theirs-diff-header-style = "#F1FA8C" bold
+    merge-conflict-theirs-diff-header-decoration-style = "#434C5E" box
+
+    true-color = always
+    syntax-theme = "OneHalfDark"
+    side-by-side = false
+
+[delta "ripgrep"]
+    plus-emph-style = black "#717a05"
+
+[merge]
+    conflictstyle = diff3
+
+[rebase]
+    autostash = true
+    #
+    # When rebasing a branch, this then also updates the other refs that were
+    # referencing the branch we updated.
+    # I don't like it because I will sometimes create a branch specifically to keep
+    # the old revision
+	# updateRefs = true
+[mergetool]
+    keepBackup = true
+[http]
+[user]
+	name  = Nelyah
+	email = contact@nelyah.eu
+[filter "media"]
+    clean    = git media clean %f
+    smudge   = git media smudge %f
+    required = true
+[pull]
+    rebase = true
+[commit]
+    # Shows the diff we're commiting when writing the commit message
+    verbose = true
+[fetch]
+    prune = true
+    pruneTags = true
+    # Fetches all remotes
+    all = true
+[diff]
+    tool   = vimdiff
+    colorMoved = default
+    # 'histogram' is better at tracking some changes like moving sections of code
+    algorithm = histogram
+[difftool]
+    prompt = false
+[tig "color"]
+    cursor	= white color8 bold underline
+[log]
+    decorate = short
+    excludeDecoration = refs/remotes/*/HEAD
+    date = format-local:"%Y-%m-%d %H:%M"
+    graphColors = blue,green,magenta,cyan,yellow,brightblue,brightgreen,brightmagenta,brightcyan,brightyellow
+[push]
+    autoSetupRemote = true
+    # Makes sure that the tags I made locally are pushed to the server when I push
+    followTags = true
+[rerere]
+    # Those will reapply a conflict resolution if we keep getting the same conflict
+    # in a same rebase
+	enabled = true
+	autoupdate = true
+[submodule]
+	fetchJobs = 12
+
+[tag]
+    # Makes sure the tags aren't sorted alphanumerically, but respects version order
+	sort = version:refname
+[check]
+    allow-dirty = false
+
+[tig]
+    line-graphics         = auto
+    main-view             = line-number:no,interval=5 id:yes date:default author:full commit-title:yes,graph,refs,overflow=no
+    main-view-date        = custom
+    main-view-date-local  = yes
+    reference-format      = branch tag remote
+    ignore-case           = smart-case
+    main-view-date-format = "\"%Y-%m-%d %H:%M\""
+    mouse                 = yes
+    mouse-scroll          = 5
+    refresh-mode          = periodic
+    refresh-interval      = 1
+    tab-size              = 4
+    # show untracked files in one dir as a dir like `git status` instead of multiple files
+    status-show-untracked-dirs = false
+[tig "color"]
+    title-focus = cyan default
+    title-blur = cyan default
+    main-ref = 147 default
+    author = 244 default
+    palette-0 = blue default
+    palette-1 = green default
+    palette-2 = magenta default
+    palette-3 = cyan default
+    palette-4 = yellow default
+    palette-5 = 12 default
+    palette-6 = 10 default
+    palette-7 = 13 default
+    palette-8 = 14 default
+    palette-9 = 11 default
+    palette-10 = blue default
+    palette-11 = green default
+    palette-12 = magenta default
+    palette-13 = cyan default
+
+
+;   !	Run the command in the foreground with output shown.
+;   @	Run the command in the background with no output.
+;   ?	Prompt the user before executing the command.
+;   +	Run the command synchronously, and echo the first line of output to the status bar.
+;   <	Exit Tig after executing the command.
+;   >	Re-open Tig instantly in the last displayed view after executing the command.
+;
+; User-defined commands can optionally refer to Tig's internal state
+; using the following variable names, which are substituted before
+; commands are run:
+;
+;   %(head)		The current ref ID. Defaults to HEAD
+;   %(commit)		The current commit ID.
+;   %(blob)		The current blob ID.
+;   %(branch)		The current branch name.
+;   %(remote)		The current remote name.
+;   %(tag)		The current tag name.
+;   %(stash)		The current stash name.
+;   %(directory)	The current directory path in the tree view;
+;			empty for the root directory.
+;   %(file)		The currently selected file.
+;   %(ref)		The reference given to blame or HEAD if undefined.
+;   %(revargs)		The revision arguments passed on the command line.
+;   %(fileargs)		The file arguments passed on the command line.
+;   %(cmdlineargs)	All other options passed on the command line.
+;   %(diffargs)		The diff options from `diff-options` or `TIG_DIFF_OPTS`
+;   %(prompt)		Prompt for the argument value.
+
+[tig "bind"]
+    generic =    E          !>sh -c "nvim ~/.tigrc"
+    main    =    f          +git commit --fixup %(commit)
+    main    =    r          >git rebase --autosquash -i %(commit)^
+    generic =    b          view-refs
+    generic =    gs         view-grep
+    generic =    gg         move-first-line
+    generic =    G          move-last-line
+    generic =    pl         !git pull
+    generic =    pl         !git pull %(remote)
+    generic =    pu         !<git push
+    generic =    pU         !<git push -u %(remote) %(repo:head)
+    main    =    G          move-last-line # overwrite the default
+    generic =    <Ctrl-f>   scroll-page-down
+    generic =    <Ctrl-b>   scroll-page-up
+    refs    =    D          ?+git branch -D %(branch)
+    status  =    S           +git stash
+    stash   =    P           +git stash pop %(stash)
+    stash   =    A           +git stash apply %(stash)
+[init]
+	defaultBranch = main

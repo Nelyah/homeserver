@@ -1,0 +1,200 @@
+onboarding = false
+
+# Keybindings mirroring ~/.config/tmux/tmux.conf (plus tmux defaults).
+[keys]
+prefix = "alt+a"                        # tmux: prefix M-a (M-a M-a sends literal M-a, built in)
+
+# Panes
+split_vertical = "prefix+h"             # tmux: h split-window -h (side by side)
+split_horizontal = "prefix+v"           # tmux: v split-window -v (stacked)
+close_pane = "prefix+x"                 # tmux: x kill-pane
+zoom = "prefix+z"
+cycle_pane_next = "prefix+o"            # tmux default: o
+last_pane = "prefix+semicolon"          # tmux default: ;
+focus_pane_left = ""                    # M-h/j/k/l handled by scripts/nav (vim-aware), see [[keys.command]] below
+focus_pane_down = ""
+focus_pane_up = ""
+focus_pane_right = ""
+swap_pane_left = ["prefix+[", "alt+H"]             # tmux: [ swap with left-of
+swap_pane_right = ["prefix+]", "alt+L"]            # tmux: ] swap with right-of
+swap_pane_up = ["prefix+{", "alt+K"]               # tmux: { swap-pane -U
+swap_pane_down = ["prefix+}", "alt+J"]             # tmux: } swap-pane -D
+resize_pane_left = "alt+left"           # tmux: -n M-arrows resize
+resize_pane_right = "alt+right"
+resize_pane_up = "alt+up"
+resize_pane_down = "alt+down"
+resize_mode = "prefix+shift+r"          # herdr-only; moved off prefix+r
+rename_pane = "prefix+shift+p"
+
+# Copy mode
+copy_mode = "prefix+a"                  # tmux: a copy-mode
+
+# Tabs (= tmux windows)
+new_tab = "prefix+c"
+next_tab = "prefix+n"
+previous_tab = "prefix+p"
+switch_tab = "prefix+1..9"
+rename_tab = "prefix+comma"             # tmux default: ,
+close_tab = "prefix+ampersand"          # tmux default: &
+move_tab_previous = "prefix+<"          # tmux: < swap-window previous
+move_tab_next = "prefix+>"              # tmux: > swap-window next
+
+# Workspaces (= tmux sessions)
+workspace_picker = "prefix+s"           # tmux default: s choose-session
+goto = "alt+w"                          # tmux: -n M-w choose-tree (direct, no prefix)
+rename_workspace = "prefix+$"           # tmux default: $
+previous_workspace = "prefix+("         # tmux default: (
+next_workspace = "prefix+)"             # tmux default: )
+new_workspace = "prefix+shift+n"
+close_workspace = "prefix+shift+d"
+
+# Navigate mode (workspace_picker): j/k move the workspace selection, J/K move pane focus.
+navigate_workspace_up = ["k", "up"]
+navigate_workspace_down = ["j", "down"]
+navigate_pane_up = "K"
+navigate_pane_down = "J"
+
+# Misc
+detach = "prefix+d"                     # tmux default: d
+reload_config = "prefix+r"              # tmux: r source-file
+settings = "prefix+shift+s"             # moved off prefix+s
+open_notification_target = "prefix+shift+o"  # moved off prefix+o
+help = "prefix+?"
+toggle_sidebar = "prefix+b"
+
+# Vim-aware M-h/j/k/l (like vim-tmux-navigator's is_vim check).
+[[keys.command]]
+key = "alt+h"
+type = "plugin_action"
+command = "local.nav.left"
+description = "pane left (vim-aware)"
+
+[[keys.command]]
+key = "alt+j"
+type = "plugin_action"
+command = "local.nav.down"
+description = "pane down (vim-aware)"
+
+[[keys.command]]
+key = "alt+k"
+type = "plugin_action"
+command = "local.nav.up"
+description = "pane up (vim-aware)"
+
+[[keys.command]]
+key = "alt+l"
+type = "plugin_action"
+command = "local.nav.right"
+description = "pane right (vim-aware)"
+
+# Status bar mirroring the tmux theme (Nelyah/tmux-theme + tmux-cpu).
+[ui]
+tab_bar_position = "bottom"             # tmux: status-position bottom
+unzoom_on_pane_navigation = true        # tmux: select-pane -L/-D/-U/-R cancels zoom
+
+status_indicators = "dots"
+[ui.colors]
+bar = "theme.panel_bg"
+ink = "theme.surface_dim"
+pill = "theme.surface0"
+pill_text = "theme.text"
+ram = "theme.yellow"
+cpu = "theme.peach"
+spend = "theme.green"
+host = "theme.blue"
+time = "theme.mauve"
+
+[ui.tab_bar]
+tab_style = "rounded"
+right_separator = " "
+
+[[ui.tab_bar.right]]
+source = "zoom"
+parts = [{ text = " ZOOM ", fg = "ink", bg = "theme.accent", bold = true }]
+
+[[ui.tab_bar.right]]
+source = "ram"
+parts = [
+  { text = "\ue0b6", fg = "ram", bg = "bar" },
+  { text = "RAM ", fg = "ink", bg = "ram", bold = true },
+  { text = " ", bg = "pill" },
+  { value = true, bg = "pill", bold = true },
+  { text = " ", bg = "pill" },
+  { text = "\ue0b4", fg = "pill", bg = "bar" },
+]
+
+[[ui.tab_bar.right]]
+source = "cpu"
+parts = [
+  { text = "\ue0b6", fg = "cpu", bg = "bar" },
+  { text = "CPU ", fg = "ink", bg = "cpu", bold = true },
+  { text = " ", bg = "pill" },
+  { value = true, bg = "pill", bold = true },
+  { text = " ", bg = "pill" },
+  { text = "\ue0b4", fg = "pill", bg = "bar" },
+]
+
+[[ui.tab_bar.right]]
+source = "spend"
+parts = [
+  { text = "\ue0b6", fg = "spend", bg = "bar" },
+  { text = "Spend ", fg = "ink", bg = "spend", bold = true },
+  { text = " ", bg = "pill" },
+  { value = true, fg = "pill_text", bg = "pill", bold = true },
+  { text = " ", bg = "pill" },
+  { text = "\ue0b4", fg = "pill", bg = "bar" },
+]
+
+[[ui.tab_bar.right]]
+source = "hostname"
+parts = [
+  { text = "\ue0b6", fg = "host", bg = "bar" },
+  { text = "\U000f06f5 ", fg = "ink", bg = "host" },
+  { text = " ", bg = "pill" },
+  { value = true, fg = "pill_text", bg = "pill" },
+  { text = " ", bg = "pill" },
+  { text = "\ue0b4", fg = "pill", bg = "bar" },
+]
+
+[[ui.tab_bar.right]]
+source = "clock"
+format = "%d/%m %H:%M"
+parts = [
+  { text = "\ue0b6", fg = "time", bg = "bar" },
+  { text = "\U000f00f0 ", fg = "ink", bg = "time" },
+  { text = " ", bg = "pill" },
+  { value = true, fg = "pill_text", bg = "pill" },
+  { text = " ", bg = "pill" },
+  { text = "\ue0b4", fg = "pill", bg = "bar" },
+]
+
+[status_sources.ram]
+command = "~/.config/herdr/scripts/ram.sh"
+format = "json"
+interval_seconds = 2
+
+[status_sources.cpu]
+command = "~/.config/herdr/scripts/cpu.sh"
+format = "json"
+interval_seconds = 2
+timeout_seconds = 3
+
+[status_sources.spend]
+command = "~/.config/herdr/scripts/spend.sh"
+format = "json"
+interval_seconds = 60
+timeout_seconds = 30
+
+# tmux-theme palette: bg #222222, tab pill #4d4d4d, active #80aaff, text #c5cad3.
+[theme.custom]
+panel_bg = "#222222"
+surface0 = "#4d4d4d"
+accent = "#80aaff"
+overlay1 = "#c5cad3"
+overlay0 = "#888c94"
+
+[ui.sidebar.agents]
+row_gap = 0
+rows = [
+  ["state_icon", { token = "terminal_title_stripped", fg = "theme.text" }],
+]

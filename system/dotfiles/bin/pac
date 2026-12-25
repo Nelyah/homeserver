@@ -1,0 +1,28 @@
+#! /usr/bin/env bash
+
+function pac(){
+    SOFT_MANAGER="yay --sudoloop"
+    case $1 in
+        update|up )
+            shift
+            $SOFT_MANAGER -Syu $@
+        ;;
+        install|ins ) 
+            shift
+            $SOFT_MANAGER -S $@
+        ;;
+        remove|rm )
+            shift
+            $SOFT_MANAGER -Rs $@
+        ;;
+        search|se )
+            shift
+            $SOFT_MANAGER -Ss $@
+        ;;
+        *)
+            $SOFT_MANAGER $@
+        ;;
+    esac
+}
+
+pac $*

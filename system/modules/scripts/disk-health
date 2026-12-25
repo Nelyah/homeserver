@@ -1,0 +1,79 @@
+#!/bin/bash
+set -euo pipefail
+kind=${1-}
+case "$kind" in quick|short|long) ;; *) exit 2 ;; esac
+report=/var/lib/disk-health/status.json
+
+smart() {
+    local rc=0
+    /usr/sbin/smartctl -j "$@" "$device" || rc=$?
+    (( (rc & 7) == 0 ))
+}
+
+check() {
+    local log retry
+    if [[ $kind = quick ]]; then
+        smart -H | jq -er 'if .smart_status.passed then "healthy" else "failed" end'
+        return
+    fi
+    smart -t "$kind" >/dev/null || return 1
+    if [[ $kind = long ]]; then
+        echo testing
+        return
+    fi
+    sleep 120
+    for retry in {0..16}; do
+        log=$(smart -c -l selftest) || return 1
+        if jq -e '((.ata_smart_data.self_test.status.value // 0) < 240)
+            and ((.nvme_self_test_log.current_self_test_operation.value // 0) == 0)' <<<"$log" >/dev/null; then
+            jq -er '
+                (.ata_smart_self_test_log.standard.table[0] //
+                 .ata_smart_self_test_log.extended.table[0]) as $ata |
+                if (if $ata then $ata.status.passed
+                    else .nvme_self_test_log.table[0].self_test_result.value == 0 end)
+                then "healthy" else "degraded" end
+            ' <<<"$log"
+            return
+        fi
+        if (( retry < 16 )); then sleep 30; fi
+    done
+    return 1
+}
+
+record() (
+    flock -x 8
+    local previous='{"drives":[]}'
+    if [[ -f $report ]]; then previous=$(cat "$report"); fi
+    local tmp
+    tmp=$(mktemp "$report.XXXXXX")
+    trap 'rm -f -- "$tmp"' EXIT
+    jq -e --arg device "$device" --arg kind "$kind" --arg status "$status" \
+        --arg now "$(date -Iseconds)" --argjson info "$info" '
+        .lastUpdate = $now |
+        (.drives | map(.device) | index($device) // length) as $i |
+        .drives[$i] //= {device: $device, quick: null, short: null, long: null} |
+        .drives[$i][$kind] = {status: $status, lastRun: $now} |
+        if $info then
+            .drives[$i].model = ($info.model_name // "unknown") |
+            .drives[$i].serial = ($info.serial_number // "unknown")
+        else . end
+    ' <<<"$previous" >"$tmp"
+    mv -- "$tmp" "$report"
+) 8>"${report%.json}.lock"
+
+failed=0
+for device in /dev/sd[a-z] /dev/nvme[0-9]n[0-9]; do
+    [[ -b $device ]] || continue
+    if info=$(smart -i | jq -ce 'select(type == "object") | {model_name, serial_number}'); then
+        status=$(check) || status=failed
+    else
+        info=null
+        status=failed
+    fi
+    record
+    if [[ $status = failed || $status = degraded ]]; then
+        echo "$device: $kind SMART check $status" >&2
+        failed=1
+    fi
+done
+exit "$failed"

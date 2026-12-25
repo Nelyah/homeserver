@@ -1,0 +1,178 @@
+theme = nelyah
+
+initial_command = search tag:inbox or tag:todo
+editor_cmd = 'nvim +/^$ +nohlsearch +Goyo'
+quit_on_last_bclose = true
+attachment_prefix = '~/Downloads/'
+interpret_ansi_background = False
+quote_symbol = '( {4}|>)'
+parse_quotes = True
+
+
+[accounts]
+    [[perso]]
+        realname = Chloé Dequeker
+        address = chloe@dequeker.me
+        alias_regexp = chloe\+.+@dequeker.me
+        sendmail_command = msmtp --account=ovh -t
+        ask_subject = False
+
+        # ~ expansion also works
+        draft_box = maildir://~/.mail/perso/Drafts
+        sent_box = maildir://~/.mail/perso/Sent
+        gpg_key = chloe@dequeker.me
+        sign_by_default = true
+
+
+[bindings]
+    up = move up
+    down = move down
+    page up = move page up
+    page down = move page down
+    mouse press 4 = move up
+    mouse press 5 = move down
+    j = move down
+    k = move up
+    J = move down; move down; move down; move down; move down; 
+    K = move up; move up; move up; move up; move up; 
+    'g g' = move first
+    G = move last
+    ' ' = move page down
+    'ctrl d' = move halfpage down
+    'ctrl b' = move halfpage up
+    'ctrl u' = move halfpage up
+    @ = refresh
+    ? = help bindings
+    '#' = taglist
+    shift tab = bprevious
+    tab = bnext
+    $ = flush
+    m = compose
+    o = prompt 'search '
+    \ = prompt 'search '
+    ',' = bufferlist
+    ':' = prompt
+    ';' = prompt
+    . = repeat
+
+    q = bclose
+
+    'g i' = search tag:inbox or tag:todo
+    'g s' = search tag:sent
+    'g u' = search tag:unread
+    'g a' = search not tag:inbox
+    'g l' = search tag:lists
+
+    't m' = prompt 'tag '
+    't p' = tag promo
+    't l' = tag lists
+
+
+    [[bufferlist]]
+        x = close
+        d = close
+        enter = open
+
+    [[search]]
+        a = untag unread; toggletags inbox;
+        & = toggletags killed
+        ! = toggletags flagged
+        s = toggletags unread
+        l = retagprompt
+        O = refineprompt
+        | = refineprompt
+        d = tag delete; untag inbox
+        enter = select; fold *; unfold tag:unread; move last; unfold
+        't a' = prompt 'tag --all '
+        't u a' = prompt 'untag --all '
+
+    [[envelope]]
+        a = prompt 'attach '
+        y = send
+        P = save
+        u = 'refine Subject'
+        f = prompt 'set From '
+        t = 'refine To'
+        b = 'refine Bcc'
+        c = 'refine Cc'
+        S = togglesign
+        enter = edit
+        'g f' = togglesource
+
+    [[taglist]]
+        enter = select
+
+
+    [[thread]]
+        enter = select
+        C = fold *
+        E = unfold *
+        c = fold
+        e = unfold
+        < = fold
+        > = unfold
+        [ = indent -
+        ] = indent +
+        'g f' = togglesource
+        H = toggleheaders
+        P = print --all --separately --add_tags
+        S = save --all
+        g = reply --all
+        f = forward
+        p = print --add_tags
+        n = editnew
+        b = bounce
+        s = save
+        r = reply
+        | = prompt 'pipeto '
+
+        'g j' = move next sibling
+        'g k' = move previous sibling
+        'g h' = move parent
+        'g l' = move first reply
+        ' ' = move next
+        v = pipeto '/home/chloe/testDir/urlscan/bin/urlscan -i 2>/dev/null'
+
+        a = untag unread; toggletags inbox; bclose;
+        & = toggletags killed
+        ! = toggletags flagged
+        u = toggletags unread
+[tags]
+  [[flagged]]
+    translated = ⚑
+    normal = '','','light red','','light red',''
+    focus = '','','light red','','light red',''
+  [[unread]]
+    translated = '' 
+  [[replied]]
+    normal = '','', 'white','light red', 'white','default'
+    focus = '','', 'white','light red', 'white','h239'
+    translated = ⏎
+  [[signed]]
+    normal = '','', 'white','light red', 'h23','default'
+    focus = '','', 'white','light red', 'h23','h239'
+  [[encrypted]]
+    normal = '','', 'white','light red', 'h23','default'
+    focus = '','', 'white','light red', 'h23','h239'
+    translated = ⚷
+  [[todo]]
+    normal = '','', 'white','light red', '#d66','default'
+    focus = '','', 'white','light red', '#d66','h239'
+    translated = TODO
+  [[inbox]]
+    normal = '','', 'white','light red', 'h39','default'
+    focus = '','', 'white','light red', 'h39','h239'
+  [[attachment]]
+    normal = '','', 'white','light red', 'h3','default'
+    focus = '','', 'white','light red', 'h3','h239'
+    translated = 
+  [[phd|work]]
+    normal = '','', 'white','light red', 'h94','default'
+    focus = '','', 'white','light red', 'h94','h239'
+  [[sent]]
+    normal = '','', 'white','light red', 'h8','default'
+    focus = '','', 'white','light red', 'h8','h239'
+  [[update]]
+    normal = '','', 'white','light red', 'h105','default'
+    focus = '','', 'white','light red', 'h105','h239'
+

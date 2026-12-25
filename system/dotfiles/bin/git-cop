@@ -1,0 +1,13 @@
+#! /usr/bin/env bash
+
+git checkout "${@}" \
+	"$(git branch --list -av |
+		sed -r \
+			-e 's,remotes/([^[:space:]]+),\1        ,' \
+			-e 's,origin/([^[:space:]]+),\1       ,' \
+			-e 's,^ *[+*]* *,,' |
+        grep -v HEAD | 
+        sort -u |
+        fzf | 
+        awk '{print $1}'
+    )"

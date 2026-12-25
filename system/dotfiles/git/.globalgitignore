@@ -1,0 +1,12 @@
+./vim/
+.*.swp
+*/.*.swp
+.*.swo
+*/.*.swo
+.cache
+compile_commands.json
+__pycache__
+
+**/.claude/.cc-writes/
+
+**/.claude/settings.local.json

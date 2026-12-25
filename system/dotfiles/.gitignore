@@ -1,0 +1,5 @@
+.DS_Store
+.mypy_cache/
+.ruff_cache/
+karabiner/karabiner/automatic_backups/
+nvim/nvim/nvim.log
