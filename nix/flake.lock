@@ -196,7 +196,9 @@
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",
         "nixpkgs-neovim": "nixpkgs-neovim",
-        "nixpkgs-unstable": "nixpkgs-unstable"
+        "nixpkgs-unstable": "nixpkgs-unstable",
+        "upgrade-controller": "upgrade-controller",
+        "upgrade-controller-crd": "upgrade-controller-crd"
       }
     },
     "systems": {
@@ -212,6 +214,30 @@
         "owner": "nix-systems",
         "repo": "default",
         "type": "github"
+      }
+    },
+    "upgrade-controller": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-rtUlSUlZ5RVvrDzIpXLFd9wlsM3DZ77RIy76teYHoqs=",
+        "type": "file",
+        "url": "https://github.com/rancher/system-upgrade-controller/releases/download/v0.21.1/system-upgrade-controller.yaml"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/rancher/system-upgrade-controller/releases/download/v0.21.1/system-upgrade-controller.yaml"
+      }
+    },
+    "upgrade-controller-crd": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-ZPEsFkturxJ7i+axDNmrduu26M7DNq6QP9Rkfb71QvY=",
+        "type": "file",
+        "url": "https://github.com/rancher/system-upgrade-controller/releases/download/v0.21.1/crd.yaml"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/rancher/system-upgrade-controller/releases/download/v0.21.1/crd.yaml"
       }
     }
   },

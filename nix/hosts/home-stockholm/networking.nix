@@ -17,6 +17,14 @@ in {
   networking.firewall.interfaces."docker+".allowedTCPPorts = [9100 8123 6443];
   networking.firewall.interfaces."br-+".allowedTCPPorts = [9100 8123 6443];
 
+  # Paris k3s agent, which reaches this server over Tailscale:
+  # - 6443/tcp: k3s API and supervisor
+  # - 51820/udp: flannel WireGuard, pod traffic between nodes
+  networking.firewall.interfaces."tailscale0" = {
+    allowedTCPPorts = [6443];
+    allowedUDPPorts = [51820];
+  };
+
   # Home Assistant / Matter discovery + commissioning on the LAN only
   networking.firewall.interfaces."enp1s0".allowedUDPPorts = [
     5353 # mDNS (device discovery)

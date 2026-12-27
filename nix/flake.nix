@@ -10,6 +10,19 @@
 
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Upgrades k3s on the Paris agent (see hosts/home-stockholm/kubernetes.nix).
+    # Pinned because it runs privileged jobs on the nodes: bump both URLs
+    # together, then run `nix flake lock`.
+    upgrade-controller = {
+      url = "file+https://github.com/rancher/system-upgrade-controller/releases/download/v0.21.1/system-upgrade-controller.yaml";
+      flake = false;
+    };
+
+    upgrade-controller-crd = {
+      url = "file+https://github.com/rancher/system-upgrade-controller/releases/download/v0.21.1/crd.yaml";
+      flake = false;
+    };
+
     codex-cli-nix = {
       url = "github:sadjow/codex-cli-nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
