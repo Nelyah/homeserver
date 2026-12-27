@@ -1,13 +1,39 @@
+# Logs end up in Loki, which anything in the cluster can read, so credentials
+# must not reach them. Defined before the global options so they can import it.
+(log_redact) {
+	format filter {
+		# Tokens travel in too many headers to list (X-Vault-Token, X-Emby-Token,
+		# X-Api-Key, ...). The one header the dashboards need, User-Agent, is
+		# logged separately by `access_log`.
+		request>headers delete
+		resp_headers delete
+		request>uri multi_regexp {
+			# Every query value: Subsonic t/s/p, Jellyfin api_key, OAuth code, ...
+			regexp "([?&][^=&#]*=)[^&#]*" "${1}REDACTED"
+			# Path segments that are a credential: Home Assistant webhooks, Uptime
+			# Kuma push monitors, share links, Pocket ID login codes, Nextcloud
+			# password reset and login flow.
+			regexp "(?i)(/api/webhook/|/api/push/|/s/|/share/|/lc/|/one-time-access-token/|/lostpassword/reset/form/|/login/v2/flow/|/publicpreview/|/public\.php/dav/files/)[^/?#]+" "${1}REDACTED"
+		}
+	}
+}
+
 {
 	servers {
 		trusted_proxies static private_ranges
 	}
+	# Handler errors (upstream down, ...) are logged with the full request by
+	# the default logger, not by the access logs below.
+	log default {
+		import log_redact
+	}
 }
 
 (access_log) {
+	log_append user_agent {header.User-Agent}
 	log {
 		output stdout
-		format json
+		import log_redact
 	}
 	# Host copy at a stable path for fail2ban; pod log paths change on every restart.
 	# See nix/hosts/home-stockholm/caddy-fail2ban.nix.
@@ -16,7 +42,7 @@
 			roll_size 50MiB
 			roll_keep 2
 		}
-		format json
+		import log_redact
 	}
 }
 

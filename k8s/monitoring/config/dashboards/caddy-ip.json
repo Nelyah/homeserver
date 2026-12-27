@@ -65,7 +65,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__range]))",
+          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__range]))",
           "queryType": "instant",
           "instant": true,
           "legendFormat": null
@@ -105,7 +105,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | status >= 400 [$__range]))",
+          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" | status >= 400 [$__range]))",
           "queryType": "instant",
           "instant": true,
           "legendFormat": null
@@ -145,7 +145,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | status = 403 or status = 429 [$__range]))",
+          "expr": "sum(count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" | status = 403 or status = 429 [$__range]))",
           "queryType": "instant",
           "instant": true,
           "legendFormat": null
@@ -185,7 +185,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum by (country_name) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | country_name != \"\" [$__range]))",
+          "expr": "sum by (country_name) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" | country_name != \"\" [$__range]))",
           "queryType": "instant",
           "instant": true,
           "legendFormat": "{{country_name}}"
@@ -229,7 +229,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum by (status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__auto]))",
+          "expr": "sum by (status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__auto]))",
           "queryType": "range",
           "legendFormat": "{{status}}"
         }
@@ -270,7 +270,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` [$__range]))",
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` [$__range]))",
           "queryType": "instant",
           "instant": true
         },
@@ -280,7 +280,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` | status >= 400 [$__range]))",
+          "expr": "sum by (vhost) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` | status >= 400 [$__range]))",
           "queryType": "instant",
           "instant": true
         }
@@ -365,7 +365,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "topk(100, sum by (vhost, method, uri, status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` [$__range])))",
+          "expr": "topk(100, sum by (vhost, method, uri, status) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" | label_format uri=`{{ regexReplaceAll \"\\\\?.*\" .uri \"\" }}` [$__range])))",
           "queryType": "instant",
           "instant": true
         }
@@ -429,7 +429,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "sum by (ua) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__range]))",
+          "expr": "sum by (ua) (count_over_time({namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\" [$__range]))",
           "queryType": "instant",
           "instant": true
         }
@@ -493,7 +493,7 @@
             "type": "loki",
             "uid": "oReoNMa4k"
           },
-          "expr": "{namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=`request.headers[\"User-Agent\"][0]` | client_ip = \"$ip\" | vhost=~\"$vhost\"",
+          "expr": "{namespace=\"caddy\", container=\"caddy\"} |= \"http.log.access\" |= `\"client_ip\":\"$ip\"` | json client_ip=\"request.client_ip\", vhost=\"request.host\", uri=\"request.uri\", method=\"request.method\", status=\"status\", ua=\"user_agent\" | client_ip = \"$ip\" | vhost=~\"$vhost\"",
           "queryType": "range"
         }
       ],
