@@ -70,12 +70,13 @@
 	}
 }
 
+# Whitelisted means the tailnet, nothing else: LAN, pod and Docker addresses
+# go through SSO like the internet does.
 (is_not_whitelist) {
-	not remote_ip private_ranges
-	# Allowing Tailscale subnet
-	not remote_ip 100.64.0.0/10
+	not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
 }
 
+# The name is historical: this lets the tailnet in, not the LAN.
 (restrict_to_lan) {
 	@restricted_location {
 		path /*
@@ -151,7 +152,9 @@
 			db_path /data/GeoLite2-Country.mmdb
 			allow_countries {args[:]}
 		}
-		# Also allow private/Tailscale ranges (bypass geo check)
+		# Private and Tailscale addresses have no country. This only skips the
+		# geo check (pods need it to reach pocketid.nelyah.eu for OIDC); it is
+		# not the whitelist, SSO still applies.
 		not remote_ip private_ranges
 		not remote_ip 100.64.0.0/10
 	}
@@ -259,6 +262,11 @@ music.nelyah.eu {
 	@navidrome_sso not path /rest/*
 	route @navidrome_sso {
 		import sso_if_not_whitelist music
+	}
+
+	intercept /api/events {
+		@login_redirect status 302
+		replace_status @login_redirect 401
 	}
 
 	reverse_proxy http://navidrome.navidrome.svc.k8s.nelyah.eu
@@ -392,8 +400,15 @@ git.nelyah.eu {
 	import security_headers
 
 	import geo_allow_eu_and_na
-	import sso_if_not_whitelist git
 	import rate_limit_path forgejo_login /user/login* 10 1m
+
+	# Forgejo Actions jobs and the runner use this hostname from pod addresses
+	# and cannot follow the SSO redirect. Pods already reach the Forgejo service
+	# directly, so skipping SSO here gives them nothing new.
+	@forgejo_sso not remote_ip 10.42.0.0/16
+	route @forgejo_sso {
+		import sso_if_not_whitelist git
+	}
 
 	request_body {
 		max_size 512MB
