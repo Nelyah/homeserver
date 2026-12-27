@@ -43,7 +43,7 @@ async def run_process(
             stdout=asyncio.subprocess.PIPE if capture else None,
             stderr=asyncio.subprocess.PIPE if capture else None,
             cwd=cwd,
-            env={**os.environ, **env} if env else None,
+            env={**os.environ, **env} if env is not None else None,
         )
     except FileNotFoundError:
         return ProcessResult(returncode=127, stderr=f"{args[0]}: command not found")

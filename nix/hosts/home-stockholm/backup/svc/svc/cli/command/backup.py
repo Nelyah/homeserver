@@ -1,7 +1,7 @@
 """Backup command."""
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, override
 
 import typer
 
@@ -28,6 +28,7 @@ class BackupCommand(Command[BackupArgs]):
     name = "backup"
 
     @staticmethod
+    @override
     def cli(
         ctx: typer.Context,
         env: Annotated[BackupEnvironment, typer.Argument(case_sensitive=False)],
@@ -36,6 +37,7 @@ class BackupCommand(Command[BackupArgs]):
         """Run backups"""
         BackupCommand.run(ctx, BackupArgs(env=env.value, service=service))
 
+    @override
     async def execute(self, args: BackupArgs) -> int:
         """Execute backups and render a plan + summary."""
         env = args.env

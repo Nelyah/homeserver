@@ -52,7 +52,7 @@ class HelmfileController:
         self.dry_run = dry_run
 
     def _args(self, release: str | None, *args: str) -> list[str]:
-        selector = ["--selector", f"name={release}"] if release else []
+        selector = ["--selector", f"name={release}"] if release is not None else []
         return ["helmfile", "--file", self.helmfile_path, *selector, *args]
 
     async def releases(self) -> list[HelmRelease]:

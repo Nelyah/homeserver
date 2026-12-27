@@ -1,18 +1,15 @@
 """Base class every CLI command derives from."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
-from typing import ClassVar, Generic, TypeVar
+from typing import Any, ClassVar
 
 import typer
 
 from ..context import AppContext
 from ..runtime import run_command
 
-TArgs = TypeVar("TArgs")
 
-
-class Command(ABC, Generic[TArgs]):
+class Command[TArgs](ABC):
     """
     A CLI command.
 
@@ -22,11 +19,15 @@ class Command(ABC, Generic[TArgs]):
     """
 
     name: ClassVar[str]
-    # Typer entry point: parses the command line into TArgs and calls `cls.run`.
-    cli: ClassVar[Callable[..., None]]
 
     def __init__(self, ctx: AppContext) -> None:
         self.ctx = ctx
+
+    @staticmethod
+    @abstractmethod
+    def cli(*args: Any, **kwargs: Any) -> None:
+        """Typer entry point: parse the command line into TArgs and call `cls.run`."""
+        ...
 
     @classmethod
     def register(cls, app: typer.Typer) -> None:

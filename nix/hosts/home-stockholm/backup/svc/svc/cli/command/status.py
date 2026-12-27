@@ -1,7 +1,7 @@
 """Status command: which services need a rebuild, redeploy or config sync."""
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, override
 
 import typer
 
@@ -24,6 +24,7 @@ class StatusCommand(DeployCommand[StatusArgs]):
     name = "status"
 
     @staticmethod
+    @override
     def cli(
         ctx: typer.Context,
         services: Annotated[
@@ -45,6 +46,7 @@ class StatusCommand(DeployCommand[StatusArgs]):
         """Show services that need a rebuild, redeploy or config sync (default: all)."""
         StatusCommand.run(ctx, StatusArgs(services=services or [], show_all=show_all, drift=drift))
 
+    @override
     async def execute(self, args: StatusArgs) -> int:
         inspector = await self.tools.inspector()
         names = inspector.catalog.resolve(args.services or [ALL_SERVICES])

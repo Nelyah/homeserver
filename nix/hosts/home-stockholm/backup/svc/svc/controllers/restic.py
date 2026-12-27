@@ -215,7 +215,7 @@ class ResticRunner:
 
     def _parse_snapshot_time(self, value: str | None) -> datetime | None:
         """Parse a restic RFC3339 timestamp string to a datetime."""
-        if not value:
+        if value is None:
             return None
         try:
             return datetime.fromisoformat(value)

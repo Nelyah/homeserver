@@ -1,7 +1,7 @@
 """List snapshots command."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, override
 
 import typer
 
@@ -31,6 +31,7 @@ class ListBackupsCommand(Command[ListBackupsArgs]):
     name = "list-backups"
 
     @staticmethod
+    @override
     def cli(
         ctx: typer.Context,
         env: Annotated[BackupEnvironment, typer.Argument(case_sensitive=False)],
@@ -39,6 +40,7 @@ class ListBackupsCommand(Command[ListBackupsArgs]):
         """List restic snapshots for a service."""
         ListBackupsCommand.run(ctx, ListBackupsArgs(env=env.value, service=service))
 
+    @override
     async def execute(self, args: ListBackupsArgs) -> int:
         """List snapshots for a service and show configured backup targets."""
         env = args.env

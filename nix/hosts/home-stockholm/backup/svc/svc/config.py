@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-from typing import TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -80,10 +79,7 @@ class Config(PydanticBase):
     services: dict[str, ServiceConfig] = Field(default_factory=dict)
 
 
-TModel = TypeVar("TModel", bound=BaseModel)
-
-
-def validate_model(model_cls: type[TModel], data: object) -> TModel:
+def validate_model[TModel: BaseModel](model_cls: type[TModel], data: object) -> TModel:
     """Validate data against a pydantic model."""
     return model_cls.model_validate(data)
 

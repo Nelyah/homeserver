@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, override
 
 import typer
 
@@ -26,6 +26,7 @@ class ResticCommand(Command[ResticArgs]):
     name = "restic"
 
     @classmethod
+    @override
     def register(cls, app: typer.Typer) -> None:
         """Register the passthrough while keeping its parsing policy local."""
         app.command(
@@ -38,6 +39,7 @@ class ResticCommand(Command[ResticArgs]):
         )(cls.cli)
 
     @staticmethod
+    @override
     def cli(
         ctx: typer.Context,
         env: Annotated[
@@ -51,6 +53,7 @@ class ResticCommand(Command[ResticArgs]):
             raise typer.Exit(code=2)
         ResticCommand.run(ctx, ResticArgs(env=env.value, command=tuple(ctx.args)))
 
+    @override
     async def execute(self, args: ResticArgs) -> int:
         """Load the selected repository environment and invoke Restic."""
         env_vars = load_restic_env(self.ctx.config.paths.secrets_root, args.env)

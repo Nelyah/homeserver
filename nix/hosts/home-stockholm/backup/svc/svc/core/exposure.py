@@ -34,7 +34,7 @@ class Snippet(Enum):
 
 
 class Access(Enum):
-    """Who can reach a site; LAN and tailnet clients always can."""
+    """Who can reach a site; tailnet clients always can."""
 
     PUBLIC = "public"
     PUBLIC_PARTLY_GATED = "public, some paths gated"

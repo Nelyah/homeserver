@@ -28,8 +28,8 @@ class RestoreResult:
     exit_code: int
     message: str
     snapshot_id: str = ""
-    include_paths: list[str] = field(default_factory=lambda: cast("list[str]", []))
-    missing_in_snapshot: list[str] = field(default_factory=lambda: cast("list[str]", []))
+    include_paths: list[str] = field(default_factory=list[str])
+    missing_in_snapshot: list[str] = field(default_factory=list[str])
 
 
 @dataclass
@@ -68,7 +68,7 @@ class RestoreOrchestrator:
         """
         if snapshot_spec == "latest":
             snapshot_id = await self.restic.get_latest_snapshot_id(svc.restore.tag)
-            if not snapshot_id:
+            if not bool(snapshot_id):
                 return None, f"No snapshots found for {svc.name} (tag: {svc.restore.tag})"
             logger.info(f"Resolved 'latest' to snapshot {snapshot_id[:8]}")
             return snapshot_id, None
@@ -107,7 +107,7 @@ class RestoreOrchestrator:
         - Restic restore execution
         """
         snapshot_id, error = await self.resolve_snapshot(svc, snapshot_spec)
-        if error or not snapshot_id:
+        if bool(error) or not bool(snapshot_id):
             message = error or "Failed to resolve snapshot"
             return RestoreResult(
                 service_name=svc.name,

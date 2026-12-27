@@ -88,7 +88,7 @@ class KubernetesController:
         self.kubectl = kubectl_bin
         if not Path(self.kubectl).exists():
             found = shutil.which("kubectl")
-            if found:
+            if found is not None:
                 self.kubectl = found
         self.kubeconfig = kubeconfig
         self.dry_run = dry_run

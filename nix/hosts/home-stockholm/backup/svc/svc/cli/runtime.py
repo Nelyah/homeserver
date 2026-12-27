@@ -7,7 +7,7 @@ import logging
 import signal
 import sys
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 
 import typer
 from rich.logging import RichHandler
@@ -18,8 +18,6 @@ from .renderer import create_renderer
 
 if TYPE_CHECKING:
     from .command.base import Command
-
-TArgs = TypeVar("TArgs")
 
 
 @dataclass(frozen=True)
@@ -72,7 +70,7 @@ def _get_app_ctx(ctx: typer.Context) -> AppContext:
     )
 
 
-async def _execute_command(command: Command[TArgs], args: TArgs) -> int:
+async def _execute_command[TArgs](command: Command[TArgs], args: TArgs) -> int:
     """Execute a command while translating SIGTERM into graceful cancellation."""
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
@@ -97,7 +95,7 @@ async def _execute_command(command: Command[TArgs], args: TArgs) -> int:
             loop.remove_signal_handler(signal.SIGTERM)
 
 
-def run_command(ctx: typer.Context, command_type: type[Command[TArgs]], args: TArgs) -> None:
+def run_command[TArgs](ctx: typer.Context, command_type: type[Command[TArgs]], args: TArgs) -> None:
     """Construct a command with its AppContext and run it in an isolated event loop."""
     command = command_type(_get_app_ctx(ctx))
     try:

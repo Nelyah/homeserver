@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, override
 
 import typer
 
@@ -31,6 +31,7 @@ class RestoreCommand(Command[RestoreArgs]):
     name = "restore"
 
     @staticmethod
+    @override
     def cli(
         ctx: typer.Context,
         env: Annotated[BackupEnvironment, typer.Argument(case_sensitive=False)],
@@ -56,6 +57,7 @@ class RestoreCommand(Command[RestoreArgs]):
             ),
         )
 
+    @override
     async def execute(self, args: RestoreArgs) -> int:
         """Restore a service snapshot and render results."""
         env = args.env

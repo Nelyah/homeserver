@@ -2,7 +2,6 @@
 
 import asyncio
 from pathlib import Path
-from typing import TypeVar
 
 import typer
 
@@ -17,7 +16,6 @@ from ..renderer import create_renderer
 from .base import Command
 from .completion import config_path_for_completion
 
-TArgs = TypeVar("TArgs")
 _COMPLETION_TIMEOUT_SECONDS = 10
 
 
@@ -44,7 +42,7 @@ class DeployTools:
         )
 
 
-class DeployCommand(Command[TArgs]):
+class DeployCommand[TArgs](Command[TArgs]):
     """A command that inspects or changes deployed services; receives DeployTools."""
 
     def __init__(self, ctx: AppContext) -> None:

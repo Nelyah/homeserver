@@ -12,7 +12,7 @@ import hashlib
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, TypeVar, override
 
 from ..controllers.helmfile import Drift, HelmfileController, HelmRelease
 from ..exceptions import ConfigError, DockerError, ServiceNotFoundError
@@ -63,6 +63,7 @@ class DeploymentRef:
     namespace: str
     name: str
 
+    @override
     def __str__(self) -> str:
         return f"{self.namespace}/{self.name}"
 
@@ -156,7 +157,7 @@ def context_hash(directory: str) -> str:
 
 
 def short(revision: str | None) -> str:
-    return revision.removeprefix("sha256:")[:12] if revision else "unknown"
+    return revision.removeprefix("sha256:")[:12] if bool(revision) else "unknown"
 
 
 def image_digest(image_id: str) -> str:
@@ -171,7 +172,7 @@ def normalize_image(image: str) -> str:
 class ServiceInspector:
     """Runs the status checks; registry digests are cached for its lifetime."""
 
-    def __init__(  # noqa: PLR0913 - one dependency per external tool
+    def __init__(  # noqa: PLR0913, PLR0917 - one dependency per external tool
         self,
         catalog: ServiceCatalog,
         kubernetes: KubernetesController,

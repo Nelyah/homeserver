@@ -5,7 +5,6 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
 
 from ..config import Config, KubernetesBackupConfig, ServiceConfig
 from ..controllers import DeploymentScale, KubernetesController, ResticRunner
@@ -29,8 +28,8 @@ class BackupResult:
     success: bool
     exit_code: int
     message: str
-    paths_backed_up: list[str] = field(default_factory=lambda: cast("list[str]", []))
-    missing_paths: list[str] = field(default_factory=lambda: cast("list[str]", []))
+    paths_backed_up: list[str] = field(default_factory=list[str])
+    missing_paths: list[str] = field(default_factory=list[str])
     forget_status: int | None = None
 
 

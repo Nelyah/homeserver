@@ -4,7 +4,7 @@ import sys
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Final, Literal, Optional
+from typing import Final, Literal, Optional, override
 
 from rich.console import Console, RenderableType
 from rich.markup import escape as rich_escape
@@ -91,26 +91,32 @@ class RichRenderer(Renderer):
         """Escape text for Rich markup."""
         return rich_escape(text)
 
+    @override
     def print_heading(self, title: str) -> None:
         """Print a section heading."""
         self.console.print(f"[bold blue]== {self._escape(title)} ==[/]")
 
+    @override
     def print_ok(self, message: str) -> None:
         """Print a success message."""
         self.console.print(f"[green]OK[/] {self._escape(message)}")
 
+    @override
     def print_warn(self, message: str) -> None:
         """Print a warning message."""
         self.console.print(f"[yellow]WARN[/] {self._escape(message)}")
 
+    @override
     def print_error(self, message: str) -> None:
         """Print an error message."""
         self.console.print(f"[red]ERROR[/] {self._escape(message)}")
 
+    @override
     def print_info(self, message: str) -> None:
         """Print an informational message."""
         self.console.print(self._escape(message))
 
+    @override
     def render_table(
         self,
         title: str,
@@ -136,10 +142,12 @@ class RichRenderer(Renderer):
 
         self.console.print(table)
 
+    @override
     def format_check(self, ok: bool) -> RenderableType | str:
         """Format a boolean as a check mark or dash."""
         return Text("✓", style="green") if ok else Text("-", style="dim")
 
+    @override
     def format_status(self, ok: bool, detail: str) -> RenderableType | str:
         """Format a status indicator with detail text."""
         icon = Text("✓", style="green") if ok else Text("✗", style="red")
@@ -150,26 +158,32 @@ class RichRenderer(Renderer):
 class PlainRenderer(Renderer):
     """Plain text renderer for non-TTY or fallback output."""
 
+    @override
     def print_heading(self, title: str) -> None:
         """Print a section heading."""
         print(f"== {title} ==")
 
+    @override
     def print_ok(self, message: str) -> None:
         """Print a success message."""
         print(f"OK: {message}")
 
+    @override
     def print_warn(self, message: str) -> None:
         """Print a warning message."""
         print(f"WARN: {message}")
 
+    @override
     def print_error(self, message: str) -> None:
         """Print an error message."""
         print(f"ERROR: {message}")
 
+    @override
     def print_info(self, message: str) -> None:
         """Print an informational message."""
         print(message)
 
+    @override
     def render_table(
         self,
         title: str,
@@ -196,10 +210,12 @@ class PlainRenderer(Renderer):
 
         print()
 
+    @override
     def format_check(self, ok: bool) -> RenderableType | str:
         """Format a boolean as a check mark or dash."""
         return "✓" if ok else "-"
 
+    @override
     def format_status(self, ok: bool, detail: str) -> RenderableType | str:
         """Format a status indicator with detail text."""
         status = "OK" if ok else "FAIL"

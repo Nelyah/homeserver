@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass
 from logging.handlers import SysLogHandler
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, override
 
 import typer
 
@@ -52,6 +52,7 @@ class UpgradeCommand(DeployCommand[UpgradeArgs]):
     name = "upgrade"
 
     @staticmethod
+    @override
     def cli(
         ctx: typer.Context,
         services: Annotated[
@@ -72,6 +73,7 @@ class UpgradeCommand(DeployCommand[UpgradeArgs]):
         """Rebuild, import, apply config and restart whatever `svc status` reports."""
         UpgradeCommand.run(ctx, UpgradeArgs(services=services, force_build=force_build, sync=sync))
 
+    @override
     async def execute(self, args: UpgradeArgs) -> int:
         # A dry run changes nothing, so it leaves no audit trail.
         audit_to_journal(enabled=not self.ctx.dry_run)

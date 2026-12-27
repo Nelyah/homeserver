@@ -3,6 +3,7 @@
 # ruff: noqa: PT009
 
 import unittest
+from typing import override
 
 from svc.controllers.helmfile import HelmRelease
 from svc.core.exposure import Access, Upstream, group_sites, parse_caddyfile
@@ -60,6 +61,7 @@ http:// {
 
 
 class ParseCaddyfileTests(unittest.TestCase):
+    @override
     def setUp(self) -> None:
         self.sites = {site.addresses[0]: site for site in parse_caddyfile(CADDYFILE)}
 

@@ -1,7 +1,7 @@
 """List services: where they are reachable, who can reach them, whether they are backed up."""
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, override
 
 import typer
 
@@ -90,6 +90,7 @@ class ListCommand(DeployCommand[ListArgs]):
     name = "list"
 
     @staticmethod
+    @override
     def cli(
         ctx: typer.Context,
         backup_env: Annotated[
@@ -110,6 +111,7 @@ class ListCommand(DeployCommand[ListArgs]):
         """List services by exposure (public, SSO, tailnet, internal) with URLs and backups."""
         ListCommand.run(ctx, ListArgs(backup_env=backup_env, public_only=public_only))
 
+    @override
     async def execute(self, args: ListArgs) -> int:
         """Render one table per access level, most exposed first."""
         renderer = self.ctx.renderer

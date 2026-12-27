@@ -7,7 +7,7 @@ name = "svc"
 dynamic = ["version"]
 description = "Homeserver backup and restore CLI"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2",
   "rich>=13",
@@ -36,7 +36,7 @@ error-on-warning = true
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 # select = ["E", "F", "I", "UP"]
@@ -47,6 +47,7 @@ ignore = [
     #### modules
     "ANN", # flake8-annotations
     "COM", # flake8-commas
+    "CPY", # copyright notices
     # "C90", # mccabe complexity
     "DJ",  # django
     "EXE", # flake8-executable
