@@ -48,7 +48,7 @@ Use raw `paths` for host filesystem backups and `kubernetes.pvcs` for Kubernetes
 `svc` handles backups/restores and Kubernetes service status/upgrades:
 
 ```bash
-svc list [--backup-env local|remote]
+svc list [--public] [--backup-env local|remote]
 svc list-backups <local|remote> <service>
 sudo svc restic <local|remote> <restic arguments...>
 sudo svc backup <local|remote> <service|all>
