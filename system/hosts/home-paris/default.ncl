@@ -8,7 +8,24 @@ export inputs { pkgs, dotfiles }
     architecture = 'X86_64,
     release = 13,
   },
-  boot.intelMicrocode = true,
+  boot = {
+    # CPU fixes from Intel, loaded again at every boot
+    intelMicrocode = true,
+
+    # Used by the Thread border router (OTBR)
+    kernelModules = [
+      # Virtual network interfaces, for wpan0
+      "tun",
+      # Lists of network ranges for the firewall
+      "ip_set_hash_net",
+      # Firewall rules that check those lists
+      "xt_set",
+      # Firewall rules that tell unicast from multicast
+      "xt_pkttype",
+      # Connection tracking, needed at boot to apply udpStreamTimeoutSeconds
+      "nf_conntrack",
+    ],
+  },
 
   packages = [pkgs.docker-cli, pkgs.rustup, pkgs.sudo, pkgs.zsh],
 

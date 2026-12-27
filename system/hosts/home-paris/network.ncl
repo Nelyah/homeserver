@@ -1,11 +1,40 @@
 {
-  networking.firewall = {
-    enable = true,
-    allowedTCPPorts = [22],
-    interfaces.tailscale0 = {
-      sources = ["100.73.58.108/32"],
-      allowedTCPPorts = [10250],
-      allowedUDPPorts = [51820],
+  networking = {
+    routing = {
+      ipv4Forwarding = true,
+      ipv6Forwarding = true,
+      udpStreamTimeoutSeconds = 3600,
+    },
+
+    firewall = {
+      enable = true,
+      allowedTCPPorts = [22],
+      # Thread network, so that sleepy devices can always reach Home Assistant
+      trustedInterfaces = ["wpan0"],
+
+      interfaces = {
+        # Paris LAN
+        enp3s0.allowedUDPPorts = [
+          # mDNS, to discover devices
+          5353,
+          # Matter
+          5540,
+        ],
+
+        tailscale0 = {
+          sources = ["100.73.58.108/32"],
+          allowedTCPPorts = [
+            # Home Assistant, for Caddy
+            8123,
+            # Kubelet, for logs, exec and metrics
+            10250,
+          ],
+          allowedUDPPorts = [
+            # Flannel WireGuard, for pod traffic between the nodes
+            51820,
+          ],
+        },
+      },
     },
   },
 
