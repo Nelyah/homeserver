@@ -28,6 +28,9 @@
   };
 
   environment.systemPackages = [pkgs.ghostty.terminfo];
+
+  # Dotfile scripts shared with macOS start with #!/bin/dash (fast startup).
+  systemd.tmpfiles.rules = ["L+ /bin/dash - - - - ${pkgs.dash}/bin/dash"];
   networking.firewall.enable = true;
 
   # fail2ban: 1 retry = permanent ban for SSH
