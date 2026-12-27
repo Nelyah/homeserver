@@ -4,8 +4,9 @@
   inputs = {
     # TODO: Figure out a way to stay up to date with latest releases.
 
-    # *-darwin here means that packages are tested for darwin compatibility
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
+    # nixpkgs-* is the channel shared by NixOS and darwin; since 26.11 it
+    # replaces the separate nixpkgs-*-darwin channel.
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
 
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -15,7 +16,7 @@
     };
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -31,7 +32,7 @@
 
     nix-darwin = {
       # Use the default nix-darwin, following nixpkgs for compatibility
-      url = "github:LnL7/nix-darwin/nix-darwin-26.05";
+      url = "github:LnL7/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

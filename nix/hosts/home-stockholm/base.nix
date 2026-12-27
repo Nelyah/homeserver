@@ -16,8 +16,7 @@
   time.timeZone = "Europe/Stockholm";
 
   # Homeserver-specific packages (common packages are in modules/common.nix)
-  environment.systemPackages =
-    (with pkgs; [
+  environment.systemPackages = with pkgs; [
       # System tools
       bash
       gcc
@@ -37,12 +36,12 @@
       neomutt
       notmuch
 
-	      # Media
-	
-	      # Development
-	      python3Packages.pip
-	    ])
-      ++ (with pkgs.unstable; [beets]);
+      # Media
+      beets
+
+      # Development
+      python3Packages.pip
+    ];
 
   environment.variables = {
     EDITOR = "nvim";
