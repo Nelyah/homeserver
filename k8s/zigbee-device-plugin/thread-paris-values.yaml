@@ -1,0 +1,16 @@
+device:
+  resourceName: nelyah.eu/thread
+  id: 228cb537c632f11198d7f330984367d3
+  hostPath: /dev/serial/by-id/usb-Itead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_V2_228cb537c632f11198d7f330984367d3-if00-port0
+  healthPath: /host-dev/serial/by-id/usb-Itead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_V2_228cb537c632f11198d7f330984367d3-if00-port0
+  containerPath: /dev/thread
+  socketName: nelyah-thread.sock
+  lockName: nelyah-thread.lock
+
+nodeSelector:
+  kubernetes.io/hostname: home-paris
+
+tolerations:
+  - key: site
+    value: paris
+    effect: NoSchedule

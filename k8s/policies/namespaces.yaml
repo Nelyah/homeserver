@@ -51,6 +51,16 @@ metadata:
 apiVersion: v1
 kind: Namespace
 metadata:
+  name: homeassistant-paris
+  labels:
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.35
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.35
+---
+apiVersion: v1
+kind: Namespace
+metadata:
   name: hugo-blog
   labels:
     pod-security.kubernetes.io/audit: restricted

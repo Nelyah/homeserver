@@ -493,6 +493,13 @@ homeassistant.nelyah.eu {
 	reverse_proxy http://homeassistant.homeassistant.svc.k8s.nelyah.eu
 }
 
+homeassistant-paris.nelyah.eu {
+	import access_log
+	import security_headers
+	import restrict_to_lan
+	reverse_proxy http://homeassistant.homeassistant-paris.svc.k8s.nelyah.eu
+}
+
 matrix.nelyah.eu {
 	import access_log
 	# Federation and client traffic are high-volume and expected; keep auth endpoints.

@@ -1,0 +1,221 @@
+name: homeassistant-paris
+
+secrets:
+  enabled: false
+
+persistentVolumeClaims:
+  - name: homeassistant-config
+    storage: 5Gi
+  - name: homeassistant-matter
+    storage: 1Gi
+  - name: homeassistant-otbr
+    storage: 1Gi
+
+configMaps:
+  - name: homeassistant-initial-config
+    data:
+      configuration.yaml: |
+        default_config:
+
+        http:
+          server_port: 8123
+          use_x_forwarded_for: true
+          trusted_proxies:
+            - 100.73.58.108
+
+        automation: !include automations.yaml
+        script: !include scripts.yaml
+        scene: !include scenes.yaml
+
+services:
+  - name: homeassistant
+    spec:
+      type: ClusterIP
+      ports:
+        - appProtocol: http
+          port: 80
+          targetPort: http
+      selector:
+        app: homeassistant
+
+deployments:
+  - name: homeassistant
+    replicas: 1
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: home-paris
+      tolerations:
+        - key: site
+          value: paris
+          effect: NoSchedule
+      volumes:
+        - name: homeassistant-config
+          persistentVolumeClaim:
+            claimName: homeassistant-config
+        - name: initial-config
+          configMap:
+            name: homeassistant-initial-config
+      initContainers:
+        - name: initial-config
+          image: ghcr.io/home-assistant/home-assistant:stable
+          imagePullPolicy: Always
+          command:
+            - /bin/sh
+            - -euc
+            - |
+              [ -e /config/configuration.yaml ] && exit 0
+              [ -e /config/automations.yaml ] || echo '[]' > /config/automations.yaml
+              touch /config/scripts.yaml /config/scenes.yaml
+              cp /initial/configuration.yaml /config/configuration.yaml
+          volumeMounts:
+            - mountPath: /config
+              name: homeassistant-config
+            - mountPath: /initial
+              name: initial-config
+              readOnly: true
+      containers:
+        - name: homeassistant
+          image: ghcr.io/home-assistant/home-assistant:stable
+          imagePullPolicy: Always
+          env:
+            - name: TZ
+              value: Europe/Paris
+          securityContext:
+            capabilities:
+              add:
+                - CHOWN
+                - DAC_OVERRIDE
+                - FOWNER
+                - SETUID
+                - SETGID
+                - NET_RAW
+          resources:
+            requests:
+              cpu: 150m
+              memory: 768Mi
+            limits:
+              memory: 1536Mi
+          volumeMounts:
+            - mountPath: /config
+              name: homeassistant-config
+          ports:
+            - containerPort: 8123
+              name: http
+
+  - name: matter-server
+    replicas: 1
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: home-paris
+      tolerations:
+        - key: site
+          value: paris
+          effect: NoSchedule
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      volumes:
+        - name: homeassistant-matter
+          persistentVolumeClaim:
+            claimName: homeassistant-matter
+      containers:
+        - name: matter-server
+          image: ghcr.io/matter-js/matterjs-server:stable
+          imagePullPolicy: Always
+          env:
+            - name: TZ
+              value: Europe/Paris
+          volumeMounts:
+            - mountPath: /data
+              name: homeassistant-matter
+          ports:
+            - containerPort: 5580
+              name: matter
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          resources:
+            requests:
+              cpu: 25m
+              memory: 272Mi
+            limits:
+              memory: 768Mi
+
+  - name: otbr
+    replicas: 1
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: home-paris
+      tolerations:
+        - key: site
+          value: paris
+          effect: NoSchedule
+      volumes:
+        - name: homeassistant-otbr
+          persistentVolumeClaim:
+            claimName: homeassistant-otbr
+        - name: tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
+      containers:
+        - name: otbr
+          image: openthread/border-router@sha256:6e4a0993a897f36f53bd9cc86626b14e0bf3643281559c24663efb67ca054595
+          imagePullPolicy: IfNotPresent
+          env:
+            # Thread dongle; the baud rate must match its firmware
+            - name: OT_RCP_DEVICE
+              value: spinel+hdlc+uart:///dev/thread?uart-baudrate=460800
+            # LAN interface that Thread devices are routed to
+            - name: OT_INFRA_IF
+              value: enp3s0
+            # Thread interface created by OTBR, trusted by the host firewall
+            - name: OT_THREAD_IF
+              value: wpan0
+            # Syslog level: 5 is notice, 7 is debug
+            - name: OT_LOG_LEVEL
+              value: "5"
+            # REST API used by Home Assistant. The probes need more than
+            # localhost; the host firewall keeps other machines out.
+            - name: OT_REST_LISTEN_ADDR
+              value: 0.0.0.0
+            - name: OT_REST_LISTEN_PORT
+              value: "8081"
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+            privileged: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+              nelyah.eu/thread: 1
+            limits:
+              memory: 256Mi
+              nelyah.eu/thread: 1
+          volumeMounts:
+            - mountPath: /data
+              name: homeassistant-otbr
+            - mountPath: /dev/net/tun
+              name: tun
+          ports:
+            - containerPort: 8081
+              name: otbr-rest
+          startupProbe:
+            tcpSocket:
+              port: otbr-rest
+            failureThreshold: 30
+            periodSeconds: 2
+          readinessProbe:
+            tcpSocket:
+              port: otbr-rest
+            periodSeconds: 10

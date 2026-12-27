@@ -24,6 +24,10 @@ spec:
       terminationGracePeriodSeconds: 10
       nodeSelector:
 {{- toYaml .Values.nodeSelector | nindent 8 }}
+{{- with .Values.tolerations }}
+      tolerations:
+{{- toYaml . | nindent 8 }}
+{{- end }}
       containers:
         - name: device-plugin
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"

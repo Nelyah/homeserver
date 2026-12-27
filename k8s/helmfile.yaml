@@ -54,6 +54,12 @@ releases:
     values:
       - ./zigbee-device-plugin/thread-values.yaml
 
+  - name: thread-device-plugin-paris
+    namespace: kube-system
+    chart: ./zigbee-device-plugin
+    values:
+      - ./zigbee-device-plugin/thread-paris-values.yaml
+
   - name: homeassistant
     namespace: homeassistant
     chart: ./charts/app
@@ -63,6 +69,14 @@ releases:
       - kube-system/thread-device-plugin
     values:
       - ./homeassistant/homeassistant-values.yaml
+
+  - name: homeassistant-paris
+    namespace: homeassistant-paris
+    chart: ./charts/app
+    needs:
+      - kube-system/thread-device-plugin-paris
+    values:
+      - ./homeassistant/homeassistant-paris-values.yaml
 
   - name: hugo-blog
     namespace: hugo-blog
