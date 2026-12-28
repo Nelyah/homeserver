@@ -262,6 +262,10 @@ music.nelyah.eu {
 	@navidrome_sso not path /rest/*
 	route @navidrome_sso {
 		import sso_if_not_whitelist music
+
+		# Work laptop identity shares my personal Navidrome account
+		@work_user header Remote-User chloework
+		request_header @work_user Remote-User Nelyah
 	}
 
 	intercept /api/events {
