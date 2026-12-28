@@ -50,11 +50,12 @@
   # List of expected secret files (for cleanup script)
   expectedFiles =
     lib.attrValues secretPaths
-    # These files are inputs to Vault operations, not Vault-rendered outputs,
-    # and must never be deleted by the cleanup script.
+    # These files are created by hand, not rendered by Vault, and must never be
+    # deleted by the cleanup script.
     ++ [
       config.homeserver.vault.tokenPath
       config.homeserver.vault.unsealTokenPath
+      config.services.k3s.agentTokenFile
     ];
 
   # Cleanup script: remove files in secretsRoot not in current config

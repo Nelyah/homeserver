@@ -70,6 +70,28 @@ sudo install -m 0600 /dev/null /var/lib/secrets/k3s-agent-token
 openssl rand -hex 32 | sudo tee /var/lib/secrets/k3s-agent-token >/dev/null
 ```
 
+After adding or changing the agent token on an existing cluster, K3s starts once
+and then fails with `cred/passwd newer than datastore`, because it never updates
+the copy in etcd ([k3s#15181](https://github.com/k3s-io/k3s/issues/15181)).
+If K3s is already failing, move the file aside; this only fixes one start:
+
+```bash
+sudo mv /var/lib/rancher/k3s/server/cred/passwd /root/k3s-passwd.bak
+```
+
+Once K3s is up, rotate the server token, which also saves `passwd` to etcd. Keep
+the old server token: snapshots taken before the rotation need it. Restart twice,
+because the first restart can succeed even if the problem remains.
+
+```bash
+sudo svc backup remote k3s
+sudo cp -p /var/lib/rancher/k3s/server/token /root/k3s-server-token.old
+sudo k3s token rotate
+sudo svc backup remote k3s
+sudo systemctl restart k3s
+sudo systemctl restart k3s
+```
+
 When rebuilding Stockholm from a backup, restore the file before running
 `svc restore`, which reuses the K3s service command and so needs it too:
 

@@ -25,6 +25,11 @@ in {
     allowedUDPPorts = [51820];
   };
 
+  # Flannel's tunnel to Paris runs over Tailscale. Tailscale must not use it in
+  # return to reach Paris, or packets loop between the two tunnels.
+  # Without replies from this side, Paris can't pick that route either.
+  systemd.services.tailscaled.serviceConfig.IPAddressDeny = "10.42.0.0/16"; # pod network
+
   # Home Assistant / Matter discovery + commissioning on the LAN only
   networking.firewall.interfaces."enp1s0".allowedUDPPorts = [
     5353 # mDNS (device discovery)
