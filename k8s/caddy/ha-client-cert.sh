@@ -51,7 +51,7 @@ fi
 
 openssl ecparam -name prime256v1 -genkey -noout -out "$ca_dir/$device.key"
 openssl req -new -key "$ca_dir/$device.key" -subj "/CN=$device" -out "$ca_dir/$device.csr"
-openssl x509 -req -in "$ca_dir/$device.csr" -days 825 \
+openssl x509 -req -in "$ca_dir/$device.csr" -days 3650 \
   -CA "$ca_dir/ca.pem" -CAkey "$ca_dir/ca.key" -CAcreateserial \
   -extfile <(printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\n') \
   -out "$ca_dir/$device.pem"
